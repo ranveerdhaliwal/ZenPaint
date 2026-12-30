@@ -1,0 +1,378 @@
+.colors,
+.chips,
+.nav,
+.begin {
+  display: flex;
+  align-items: center;
+}
+.colors {
+  gap: 12px;
+}
+.colors > button {
+  height: 34px;
+  width: 32px;
+}
+.ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  outline: 2px solid #fff5e9;
+  outline-offset: 3px;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: transform 0.34s cubic-bezier(0.22, 1.35, 0.39, 1);
+}
+.nav {
+  gap: 8px;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: #eac4af;
+}
+.nav button {
+  padding: 7px;
+}
+.daily {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: var(--space-6);
+  align-items: center;
+}
+.daily > div,
+.credit,
+.options button {
+  display: grid;
+  gap: var(--space-4);
+}
+.credit {
+  gap: 6px;
+  color: #c4c1bd;
+  font-size: 14px;
+}
+.credit strong {
+  font:
+    26px/1.1 Georgia,
+    serif;
+  letter-spacing: -0.55px;
+  color: #f6f1ea;
+}
+.credit a {
+  color: #e4b9a5;
+  text-decoration: none;
+  font-size: 12px;
+}
+.credit a:hover {
+  text-decoration: underline;
+}
+.chips {
+  gap: 6px;
+}
+.chips i {
+  width: 100%;
+  max-width: 31px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #ffffff22;
+}
+.daily img,
+.picture img,
+.full {
+  display: block;
+  border-radius: 9px;
+  object-fit: contain;
+  width: 100%;
+  max-height: 53dvh;
+}
+.full {
+  max-height: 60dvh;
+}
+.daily,
+.guide p,
+.picture {
+  animation: slide 0.32s ease-out;
+}
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+.begin {
+  gap: 10px;
+}
+.begin button {
+  flex: 1;
+  border-radius: 22px;
+  padding: 13px 6px;
+}
+.begin button:first-child {
+  border: 1px solid #595859;
+}
+.options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.options button {
+  border: 1px solid #47474b;
+  padding: 16px;
+  gap: 12px;
+  text-align: left;
+  justify-content: stretch;
+}
+.options button[aria-pressed="true"] {
+  border-color: #e6a485;
+  background: #f5a57811;
+}
+.guide {
+  width: clamp(230px, 23vw, 365px);
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  gap: 10px;
+  background: #303032;
+  padding: 13px;
+  border-radius: 18px;
+  max-height: 95%;
+  overflow: auto;
+}
+.guide .nav {
+  justify-content: space-between;
+  gap: 2px;
+  font-size: 13px;
+}
+.guide p {
+  margin: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  min-height: 4.5em;
+  color: #e5dfd9;
+}
+.picture {
+  position: relative;
+  min-height: 0;
+  flex-shrink: 0;
+}
+.picture img {
+  max-height: 40dvh;
+}
+.picture svg {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  background: #181819ad;
+  border-radius: 8px;
+  width: 29px;
+  height: 29px;
+  padding: 6px;
+}
+@media (max-width: 910px) {
+  .colors {
+    width: 100%;
+    gap: 8px;
+  }
+  .colors > button {
+    height: 28px;
+    width: 26px;
+  }
+}
+@media (max-width: 770px) and (min-height: 531px),
+  (max-width: 530px) and (orientation: portrait) {
+  .guide {
+    width: 100%;
+    flex-direction: row;
+    margin-top: 10px;
+    align-items: center;
+    padding: 8px;
+    gap: 8px;
+    max-height: 38%;
+  }
+  .guide p {
+    font-size: 13px;
+    margin: 2px 4px;
+  }
+  .picture {
+    width: 31%;
+  }
+  .picture img {
+    max-height: 125px;
+  }
+  .nav button {
+    padding: 5px;
+  }
+}
+@media (max-width: 580px) {
+  .daily,
+  .options {
+    grid-template-columns: 1fr;
+  }
+  .daily {
+    gap: 14px;
+  }
+  .daily > div {
+    gap: 12px;
+  }
+  .daily img {
+    max-height: 28dvh;
+  }
+  .ring {
+    outline-offset: 2px;
+  }
+  .colors {
+    gap: 6px;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .colors {
+    flex: 1;
+    gap: 6px;
+    width: auto;
+  }
+  .colors > button {
+    width: 24px;
+  }
+  .guide {
+    width: 32%;
+    padding: 6px;
+    gap: 0;
+  }
+  .picture img {
+    max-height: 25dvh;
+  }
+  .guide .nav {
+    font-size: 12px;
+  }
+  .guide p {
+    font-size: 12px;
+    margin: 2px 4px;
+  }
+  .guide button {
+    padding: 3px;
+  }
+  .daily > div {
+    gap: 10px;
+  }
+  .ring {
+    outline-offset: 1px;
+  }
+}
+.archiveBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.archiveBar select {
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  background: #202023;
+  border: 1px solid #49494e;
+  color: inherit;
+  border-radius: 12px;
+  padding: 10px;
+}
+.archiveBar button,
+.nav .browse {
+  padding: 10px 12px;
+  color: #f5d2bf;
+  background: #373638;
+}
+.nav .browse {
+  margin-left: auto;
+}
+.archive {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  max-height: 58dvh;
+  min-height: 120px;
+}
+.archive button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: start;
+  padding: 8px;
+  gap: 4px;
+  border: 1px solid #474749;
+  text-align: left;
+}
+.archive button:focus-visible {
+  outline-offset: -2px;
+}
+.archive button[aria-pressed="true"] {
+  border-color: #eda988;
+  background: #45342b;
+}
+.archive img {
+  aspect-ratio: 1.4;
+  object-fit: cover;
+  width: 100%;
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+.archive span {
+  overflow-wrap: anywhere;
+}
+.guide .nav button {
+  padding: 5px;
+}
+.guide .nav span {
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  .archive {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .archive {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .archiveBar button,
+  .nav .browse {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .nav .browse svg {
+    display: none;
+  }
+  .nav {
+    gap: 2px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .guide .nav button {
+    padding: 2px;
+  }
+  .nav {
+    font-size: 11px;
+  }
+  .guide .nav {
+    font-size: 11px;
+  }
+  .guide .nav svg {
+    width: 16px;
+  }
+  .archiveBar select {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .nav .browse {
+    padding-inline: 5px;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .guide .nav button {
+    padding: 2px;
+  }
+  .guide .nav svg {
+    width: 16px;
+  }
+}

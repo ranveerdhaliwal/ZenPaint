@@ -1,0 +1,83 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --panel-inset: var(--space-6);
+  --panel-gap: var(--space-5);
+  --muted: #bbb8b4;
+  color-scheme: dark;
+  accent-color: #efa482;
+}
+@media (max-width: 770px) {
+  :root {
+    --panel-inset: var(--space-4);
+    --panel-gap: var(--space-4);
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  :root {
+    --panel-inset: var(--space-3);
+    --panel-gap: var(--space-3);
+  }
+}
+body {
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: #eeeae3;
+  background: #19191b;
+}
+button,
+input {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+  touch-action: manipulation;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 12px;
+  transition:
+    background 0.16s,
+    transform 0.16s;
+}
+button:hover:enabled {
+  background-color: #ffffff12;
+}
+button:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+button:active:enabled {
+  transform: scale(0.96);
+}
+:focus-visible {
+  outline: 2px solid #efac8c;
+  outline-offset: 4px;
+}
+svg {
+  height: 20px;
+  width: 20px;
+  stroke-width: 1.75;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}

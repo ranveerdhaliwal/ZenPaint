@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.pnpm-store/
+test-results/
+*.log
+.env
+.env.*
+!.env.example
+docs/research/LOCAL-REFERENCES.md
+*.zenpaint
+*.zengallery
+.DS_Store

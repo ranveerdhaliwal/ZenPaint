@@ -1,0 +1,44 @@
+button[data-help] {
+  -webkit-touch-callout: none;
+}
+.tip {
+  position: fixed;
+  pointer-events: none;
+  z-index: 10;
+  max-width: min(244px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #565357;
+  background: #303033;
+  box-shadow: 0 6px 22px #0005;
+  color: #fff6ec;
+  font-size: 13px;
+  line-height: 1.45;
+  animation: appear 0.16s ease-out;
+}
+.tip div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.tip span {
+  display: block;
+  color: #d3cec6;
+  margin-top: 4px;
+}
+.tip kbd {
+  border-radius: 5px;
+  border: 1px solid #635c58;
+  background: #434043;
+  color: #ffccad;
+  padding: 1px 6px;
+  font: 500 11px system-ui;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
