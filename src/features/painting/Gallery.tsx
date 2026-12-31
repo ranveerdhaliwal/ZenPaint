@@ -91,20 +91,29 @@ export function Gallery({
   }
   return (
     <>
-      <div className={s.galleryBar}>
+      <div data-testid="gallery" className={s.galleryBar}>
         {db ? (
-          <button aria-expanded={backups} onClick={() => expand(!backups)}>
+          <button
+            data-testid="gallery-expand"
+            aria-expanded={backups}
+            onClick={() => expand(!backups)}
+          >
             <Download />
             Backups
           </button>
         ) : (
           <small>Browser storage unavailable</small>
         )}
-        <button disabled={busy} onClick={() => file.current?.click()}>
+        <button
+          data-testid="gallery-import-project"
+          disabled={busy}
+          onClick={() => file.current?.click()}
+        >
           <FileUp />
           Import project
         </button>
         <input
+          data-testid="gallery-project-file"
           type="file"
           hidden
           ref={file}
@@ -121,6 +130,7 @@ export function Gallery({
         <div className={s.backups}>
           <div className={s.groups}>
             <button
+              data-testid="gallery-backup"
               disabled={busy}
               onClick={() =>
                 run(async () => {
@@ -138,6 +148,7 @@ export function Gallery({
               Export gallery
             </button>
             <button
+              data-testid="gallery-restore-from-file"
               disabled={busy}
               onClick={() => archiveInput.current?.click()}
             >
@@ -145,6 +156,7 @@ export function Gallery({
               Restore from file
             </button>
             <input
+              data-testid="gallery-gallery-backup-file"
               hidden
               type="file"
               ref={archiveInput}
@@ -163,7 +175,12 @@ export function Gallery({
           </p>
           <div className={s.groups}>
             {days.map(({ day, count }) => (
-              <button key={day} disabled={busy} onClick={() => recover(day)}>
+              <button
+                data-testid="gallery-recover"
+                key={day}
+                disabled={busy}
+                onClick={() => recover(day)}
+              >
                 Restore{" "}
                 {new Date(day * 86400000).toLocaleDateString(undefined, {
                   timeZone: "UTC",
@@ -182,6 +199,7 @@ export function Gallery({
         {all.map((p) => (
           <article key={p.id}>
             <button
+              data-testid="gallery-open"
               className={s.art}
               aria-label={"Open " + p.name}
               disabled={busy}
@@ -200,8 +218,12 @@ export function Gallery({
             </button>
             {removing === p.id ? (
               <div className={s.actions}>
-                Delete?<button onClick={() => remove("")}>Cancel</button>
+                Delete?
+                <button data-testid="gallery-cancel-delete" onClick={() => remove("")}>
+                  Cancel
+                </button>
                 <button
+                  data-testid="gallery-confirm-delete"
                   disabled={busy}
                   onClick={() =>
                     run(async () => {
@@ -229,13 +251,14 @@ export function Gallery({
                 }}
               >
                 <input
+                  data-testid="gallery-title"
                   autoFocus
                   name="title"
                   maxLength={80}
                   defaultValue={p.name}
                   aria-label="Painting name"
                 />
-                <button aria-label="Save name">
+                <button data-testid="gallery-save-name" aria-label="Save name">
                   <Check />
                 </button>
               </form>
@@ -246,6 +269,7 @@ export function Gallery({
                 </small>
                 {p.id === current.id ? (
                   <button
+                    data-testid="gallery-edit"
                     aria-label={"Rename " + p.name}
                     title="Rename"
                     onClick={() => edit(p.id)}
@@ -254,6 +278,7 @@ export function Gallery({
                   </button>
                 ) : (
                   <button
+                    data-testid="gallery-delete"
                     aria-label={"Delete " + p.name}
                     title="Delete"
                     onClick={() => remove(p.id)}
@@ -262,6 +287,7 @@ export function Gallery({
                   </button>
                 )}
                 <button
+                  data-testid="gallery-duplicate"
                   disabled={busy}
                   aria-label={"Duplicate " + p.name}
                   title="Duplicate"

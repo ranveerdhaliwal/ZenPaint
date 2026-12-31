@@ -16,8 +16,8 @@
   width: 100%;
   background: #202022;
   border-bottom: 1px solid #343437;
-  padding: calc(15px + env(safe-area-inset-top))
-    max(2.65vw, env(safe-area-inset-right)) 15px
+  padding: calc(16px + env(safe-area-inset-top))
+    max(2.65vw, env(safe-area-inset-right)) 16px
     max(2.65vw, env(safe-area-inset-left));
   gap: 12px;
 }
@@ -94,8 +94,8 @@
 }
 .dock {
   border: 1px solid #404044;
-  padding: 13px 21px 13px 14px;
-  gap: 18px;
+  padding: 12px 16px;
+  gap: 16px;
   border-radius: 23px;
   background: var(--ivory);
   box-shadow:
@@ -259,7 +259,9 @@
     display: flex;
     flex-wrap: nowrap;
     justify-content: space-between;
-    padding: calc(9px + env(safe-area-inset-top)) 15px 9px;
+    padding: calc(8px + env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right)) 8px
+      max(16px, env(safe-area-inset-left));
     gap: 6px;
   }
   .brand {
@@ -279,8 +281,8 @@
     flex-wrap: wrap;
     justify-content: space-between;
     width: min(96vw, 434px);
-    padding: 8px 15px 13px;
-    gap: 10px 0;
+    padding: 12px 16px;
+    gap: 8px 0;
   }
   .size:after {
     display: none;
