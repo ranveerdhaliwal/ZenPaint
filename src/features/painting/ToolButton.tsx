@@ -64,6 +64,7 @@ export function ToolButton({ hint, shortcut, onClick, ...props }: Props) {
   return (
     <>
       <button
+        data-testid="tool-button"
         {...props}
         ref={button}
         aria-describedby={open ? id : undefined}

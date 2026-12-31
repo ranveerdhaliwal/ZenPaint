@@ -26,11 +26,12 @@ export function validTool(t: Tool) {
   );
 }
 export function validate(c: Collection) {
+  if (!c || !Array.isArray(c.custom) || !Array.isArray(c.stars))
+    throw Error("Invalid brush data");
+  const ids = new Set(c.custom.map((preset) => preset.id));
   if (
-    !Array.isArray(c.custom) ||
-    !Array.isArray(c.stars) ||
     new Set(c.stars).size !== c.stars.length ||
-    new Set(c.custom.map((p) => p.id)).size !== c.custom.length ||
+    ids.size !== c.custom.length ||
     !c.custom.every(
       (p) =>
         typeof p.name === "string" &&
@@ -42,8 +43,7 @@ export function validate(c: Collection) {
     ) ||
     !c.stars.every(
       (id) =>
-        typeof id === "string" &&
-        (Object.hasOwn(materials, id) || c.custom.some((p) => p.id === id)),
+        typeof id === "string" && (Object.hasOwn(materials, id) || ids.has(id)),
     )
   )
     throw Error();
@@ -51,17 +51,20 @@ export function validate(c: Collection) {
 }
 export function readCollection(): Collection {
   const json = localStorage.getItem(key);
-  return json ? validate(JSON.parse(json)) : { stars: [], custom: [] };
+  return json === null ? { stars: [], custom: [] } : validate(JSON.parse(json));
 }
 export function writeCollection(c: Collection) {
-  localStorage.setItem(key, JSON.stringify(validate(c)));
+  // Do not let the fallback palette overwrite unreadable custom brushes.
+  const next = JSON.stringify(validate(c));
+  const original = localStorage.getItem(key);
+  if (original === next) return;
+  if (original !== null) validate(JSON.parse(original));
+  localStorage.setItem(key, next);
 }
 export function mergeCollection(a: Collection, b: Collection): Collection {
+  const existing = new Set(a.custom.map((preset) => preset.id));
   return {
     stars: [...new Set([...a.stars, ...b.stars])],
-    custom: [
-      ...a.custom,
-      ...b.custom.filter((p) => !a.custom.some((q) => q.id === p.id)),
-    ],
+    custom: [...a.custom, ...b.custom.filter((p) => !existing.has(p.id))],
   };
 }

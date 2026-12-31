@@ -84,7 +84,7 @@ export function Preview({ tool }: { tool: Tool }) {
     sheet.current?.end();
   }
   return (
-    <div className={s.preview}>
+    <div data-testid="preview" className={s.preview}>
       <canvas
         ref={ref}
         width={408}
@@ -125,6 +125,7 @@ export function Preview({ tool }: { tool: Tool }) {
       <div>
         <small>Try a stroke here</small>
         <button
+          data-testid="preview-reset-preview"
           type="button"
           onClick={() => {
             strokes.current = [];

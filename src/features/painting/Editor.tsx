@@ -64,6 +64,7 @@ export function Editor({ tool, collection, update, choose }: Props) {
       <label key={key} className={s.slider}>
         {label}
         <input
+          data-testid="editor-current"
           type="range"
           aria-label={label}
           aria-valuetext={current + unit}
@@ -81,6 +82,7 @@ export function Editor({ tool, collection, update, choose }: Props) {
   }
   return (
     <form
+      data-testid="editor"
       className={s.editor}
       onSubmit={(e) => {
         e.preventDefault();
@@ -101,7 +103,11 @@ export function Editor({ tool, collection, update, choose }: Props) {
       <div className={s.base}>
         <label>
           Base brush
-          <select value={source} onChange={(e) => base(e.target.value)}>
+          <select
+            data-testid="editor-source"
+            value={source}
+            onChange={(e) => base(e.target.value)}
+          >
             <option value="blank-tip">Custom tip</option>
             {!!collection.custom.length && (
               <optgroup label="My brushes">
@@ -127,6 +133,7 @@ export function Editor({ tool, collection, update, choose }: Props) {
         </label>
         {source === "blank-tip" ? (
           <button
+            data-testid="editor-reset-tip"
             type="button"
             onClick={() => {
               set(startTip("Round", tool.color));
@@ -136,7 +143,11 @@ export function Editor({ tool, collection, update, choose }: Props) {
             Reset tip
           </button>
         ) : (
-          <button type="button" onClick={() => base("blank-tip")}>
+          <button
+            data-testid="editor-base"
+            type="button"
+            onClick={() => base("blank-tip")}
+          >
             From scratch
           </button>
         )}
@@ -149,6 +160,7 @@ export function Editor({ tool, collection, update, choose }: Props) {
               (k) =>
                 !!sets[k].length && (
                   <button
+                    data-testid="editor-select"
                     type="button"
                     key={k}
                     aria-pressed={k === tab}
@@ -170,6 +182,7 @@ export function Editor({ tool, collection, update, choose }: Props) {
             <div className={s.tips}>
               {tips.map((t) => (
                 <button
+                  data-testid="editor-set"
                   type="button"
                   key={t}
                   aria-pressed={draft.tip === t}
@@ -185,6 +198,7 @@ export function Editor({ tool, collection, update, choose }: Props) {
       </div>
       <div className={s.save}>
         <input
+          data-testid="editor-brush-name"
           aria-label="Brush name"
           required
           maxLength={40}
@@ -192,7 +206,11 @@ export function Editor({ tool, collection, update, choose }: Props) {
           value={name}
           onChange={(e) => title(e.target.value)}
         />
-        <button className={ui.primary} disabled={!name.trim()}>
+        <button
+          data-testid="editor-create-brush"
+          className={ui.primary}
+          disabled={!name.trim()}
+        >
           Create brush
         </button>
       </div>

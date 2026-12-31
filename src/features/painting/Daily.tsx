@@ -28,7 +28,7 @@ import p from "./Panels.module.css";
 import ui from "./Studio.module.css";
 function Credit({ study }: { study: Study }) {
   return (
-    <div className={s.credit}>
+    <div data-testid="credit" className={s.credit}>
       <strong>{study.title}</strong>
       <span>
         {study.artist} · {study.date}
@@ -45,7 +45,7 @@ function Credit({ study }: { study: Study }) {
 }
 function Chips({ colors }: { colors: readonly string[] }) {
   return (
-    <span className={s.chips}>
+    <span data-testid="chips" className={s.chips}>
       {colors.map((c) => (
         <i key={c} style={{ background: c }} />
       ))}
@@ -67,12 +67,13 @@ function Archive({
   );
   return (
     <>
-      <div className={s.archiveBar}>
-        <button onClick={() => pick(day)}>
+      <div data-testid="archive" className={s.archiveBar}>
+        <button data-testid="archive-back" onClick={() => pick(day)}>
           <ChevronLeft />
           Back
         </button>
         <select
+          data-testid="archive-archive-month"
           aria-label="Archive month"
           value={month}
           onChange={(e) => setMonth(+e.target.value)}
@@ -83,13 +84,16 @@ function Archive({
             </option>
           ))}
         </select>
-        <button onClick={() => pick(today)}>Today</button>
+        <button data-testid="archive-today" onClick={() => pick(today)}>
+          Today
+        </button>
       </div>
       <div className={s.archive} aria-label="Daily archive" key={month}>
         {archiveDays(month, today).map((date) => {
           const work = studyFor(date);
           return (
             <button
+              data-testid="archive-day"
               key={date}
               aria-pressed={date === day}
               onClick={() => pick(date)}
@@ -141,8 +145,9 @@ export function Daily({ start }: { start: (doc: DocumentData) => void }) {
   }
   return (
     <>
-      <div className={s.nav}>
+      <div data-testid="daily" className={s.nav}>
         <button
+          data-testid="daily-earlier-painting"
           aria-label="Earlier painting"
           disabled={day <= firstDay}
           onClick={() => setDay(day - 1)}
@@ -158,6 +163,7 @@ export function Daily({ start }: { start: (doc: DocumentData) => void }) {
           })}
         </span>
         <button
+          data-testid="daily-later-painting"
           aria-label="Later painting"
           disabled={day >= today}
           onClick={() => setDay(day + 1)}
@@ -165,6 +171,7 @@ export function Daily({ start }: { start: (doc: DocumentData) => void }) {
           <ChevronRight />
         </button>
         <button
+          data-testid="daily-daily-archive"
           className={s.browse}
           onClick={() => browse(true)}
           aria-label="Daily archive"
@@ -184,8 +191,14 @@ export function Daily({ start }: { start: (doc: DocumentData) => void }) {
             your own.
           </p>
           <div className={s.begin}>
-            <button onClick={() => begin(false)}>Free paint</button>
-            <button className={p.primary} onClick={() => begin(true)}>
+            <button data-testid="daily-free-paint" onClick={() => begin(false)}>
+              Free paint
+            </button>
+            <button
+              data-testid="daily-guided-paint"
+              className={p.primary}
+              onClick={() => begin(true)}
+            >
               Paint along
             </button>
           </div>
@@ -212,9 +225,10 @@ export function Guide({
   expand: () => void;
 }) {
   return (
-    <aside className={s.guide}>
+    <aside data-testid="guide" className={s.guide}>
       {reference && (
         <button
+          data-testid="guide-enlarge-reference"
           className={s.picture}
           onClick={expand}
           aria-label="Enlarge reference"
@@ -226,6 +240,7 @@ export function Guide({
       <div>
         <div className={s.nav}>
           <button
+            data-testid="guide-previous-step"
             aria-label="Previous step"
             disabled={!step}
             onClick={() => change(step - 1)}
@@ -236,6 +251,7 @@ export function Guide({
             Step {step + 1} of {study.steps.length}
           </span>
           <button
+            data-testid="guide-next-step"
             aria-label="Next step"
             disabled={step === study.steps.length - 1}
             onClick={() => change(step + 1)}
@@ -261,6 +277,7 @@ export function Reference({ study }: { study: Study }) {
   return (
     <>
       <img
+        data-testid="reference"
         className={s.full}
         alt={study.title}
         src={"/studies/" + study.id + ".jpg"}
@@ -281,9 +298,10 @@ export function Palettes({
     ...palettes,
   ];
   return (
-    <div className={s.options}>
+    <div data-testid="palettes" className={s.options}>
       {options.map(({ key, name, colors }) => (
         <button
+          data-testid="palettes-pick"
           key={key}
           aria-pressed={key === (tool.palette ?? "")}
           onClick={() =>
@@ -332,7 +350,7 @@ export function Swatches({
   const select = (color: string) =>
     change({ color, erase: false, blend: false });
   return (
-    <div className={s.colors}>
+    <div data-testid="swatches" className={s.colors}>
       <ToolButton
         aria-label="Palettes"
         hint="Pick colors or follow the current brush."
@@ -343,6 +361,7 @@ export function Swatches({
       <div className={ui.palette} ref={bar}>
         {colors.map((color) => (
           <button
+            data-testid="swatches-select"
             key={color}
             aria-label={"Color " + color}
             title={color}
@@ -358,6 +377,7 @@ export function Swatches({
         >
           <Plus />
           <input
+            data-testid="swatches-custom-color"
             type="color"
             aria-label="Custom color"
             value={tool.color}

@@ -31,6 +31,7 @@ export function Panel({
   }, []);
   return (
     <dialog
+      data-testid="panel"
       ref={ref}
       className={large ? s.large : s.modal}
       aria-label={title}
@@ -54,12 +55,16 @@ export function Panel({
       <div className={s.inner}>
         <div className={s.heading}>
           {back && (
-            <button aria-label="Back to brushes" onClick={back}>
+            <button
+              data-testid="panel-back-to-brushes"
+              aria-label="Back to brushes"
+              onClick={back}
+            >
               <ChevronLeft />
             </button>
           )}
           <h2>{title}</h2>
-          <button aria-label="Close" onClick={close}>
+          <button data-testid="panel-close" aria-label="Close" onClick={close}>
             <X />
           </button>
         </div>
@@ -91,6 +96,7 @@ export function NewSheet({
   ] as const;
   return (
     <form
+      data-testid="new-sheet"
       className={s.form}
       onSubmit={(e) => {
         e.preventDefault();
@@ -100,6 +106,7 @@ export function NewSheet({
       <label>
         Painting name
         <input
+          data-testid="new-sheet-name"
           placeholder="Untitled"
           maxLength={80}
           value={name}
@@ -109,6 +116,7 @@ export function NewSheet({
       <div className={s.presets}>
         {presets.map(([label, x, y]) => (
           <button
+            data-testid="new-sheet-button"
             type="button"
             key={label}
             aria-pressed={+width === x && +height === y}
@@ -131,6 +139,7 @@ export function NewSheet({
         <label>
           Width (px)
           <input
+            data-testid="new-sheet-width"
             type="number"
             min={1}
             max={4096}
@@ -140,6 +149,7 @@ export function NewSheet({
           />
         </label>
         <button
+          data-testid="new-sheet-swap-dimensions"
           type="button"
           aria-label="Swap dimensions"
           onClick={() => {
@@ -152,6 +162,7 @@ export function NewSheet({
         <label>
           Height (px)
           <input
+            data-testid="new-sheet-height"
             type="number"
             min={1}
             max={4096}
@@ -169,6 +180,7 @@ export function NewSheet({
       <div className={s.groups}>
         {[false, true].map((d) => (
           <button
+            data-testid="new-sheet-night"
             key={String(d)}
             type="button"
             aria-pressed={dark === d}
@@ -179,7 +191,11 @@ export function NewSheet({
           </button>
         ))}
       </div>
-      <button className={s.primary} disabled={!size}>
+      <button
+        data-testid="new-sheet-create-canvas"
+        className={s.primary}
+        disabled={!size}
+      >
         Create canvas
       </button>
     </form>
@@ -200,12 +216,13 @@ export function ExportPanel({
     ["zenpaint", "ZenPaint project", "Reopen with brush and paper settings"],
   ] as const;
   return (
-    <div className={s.export}>
+    <div data-testid="export-panel" className={s.export}>
       <p>
         {info.name} · {info.width} × {info.height} px
       </p>
       {options.map(([format, label, description]) => (
         <button
+          data-testid="export-panel-button"
           key={format}
           disabled={busy}
           aria-label={"Export " + label}

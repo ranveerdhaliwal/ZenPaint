@@ -161,3 +161,18 @@ it("covers every day across month, year and leap-day boundaries", () => {
   expect(new Set(days.map((day) => studyFor(day))).size).toBe(studies.length);
   expect(palettes.every((p) => p.colors.length === 8)).toBe(true);
 });
+
+it("preserves unreadable saved brushes until the user recovers them", () => {
+  const key = "zenpaint.brushes.1";
+  localStorage.setItem(key, "{bad");
+  expect(() => readCollection()).toThrow();
+  expect(() => writeCollection({ stars: [], custom: [] })).toThrow();
+  expect(localStorage.getItem(key)).toBe("{bad");
+});
+
+it("preserves current preset definitions when merging a repeat import", () => {
+  const changed = { ...brushes.custom[0]!, name: "Imported" };
+  expect(mergeCollection(brushes, { stars: [id], custom: [changed] })).toEqual(
+    brushes,
+  );
+});

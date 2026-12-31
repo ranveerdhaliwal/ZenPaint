@@ -45,7 +45,7 @@ function Swatch({
     io.observe(el);
     return () => io.disconnect();
   }, [medium, preset]);
-  return <img ref={ref} alt="" />;
+  return <img data-testid="swatch" ref={ref} alt="" />;
 }
 export function BrushSwitch({
   medium,
@@ -60,8 +60,9 @@ export function BrushSwitch({
 }) {
   const index = media.indexOf(medium);
   return (
-    <div className={s.switcher}>
+    <div data-testid="brush-switch" className={s.switcher}>
       <button
+        data-testid="brush-switch-previous-brush"
         aria-label="Previous brush"
         title="Previous brush"
         onClick={() =>
@@ -71,6 +72,7 @@ export function BrushSwitch({
         <ChevronLeft />
       </button>
       <button
+        data-testid="brush-switch-open"
         aria-label={
           "Brush library, " + (preset?.name ?? materials[medium].name)
         }
@@ -81,6 +83,7 @@ export function BrushSwitch({
         <ChevronDown />
       </button>
       <button
+        data-testid="brush-switch-next-brush"
         aria-label="Next brush"
         title="Next brush"
         onClick={() => choose(media[(index + 1) % media.length]!)}
@@ -114,8 +117,9 @@ function Card({ id, options }: { id: string; options: Options }) {
   const active = (tool.preset ?? tool.medium) === id,
     pinned = collection.stars.includes(id);
   return (
-    <div className={s.card}>
+    <div data-testid="card" className={s.card}>
       <button
+        data-testid="card-choose"
         aria-label={name}
         aria-pressed={active}
         onClick={() => choose(m, preset)}
@@ -127,6 +131,7 @@ function Card({ id, options }: { id: string; options: Options }) {
         </span>
       </button>
       <button
+        data-testid="card-update"
         className={s.star}
         aria-pressed={pinned}
         aria-label={"Favorite " + name}
@@ -136,6 +141,7 @@ function Card({ id, options }: { id: string; options: Options }) {
       </button>
       {preset && (
         <button
+          data-testid="card-button"
           className={s.trash}
           aria-label={"Delete brush " + name}
           onClick={() => {
@@ -195,6 +201,7 @@ export function Favorites({
       : tool.medium;
   return (
     <div
+      data-testid="favorites"
       className={s.favorites}
       ref={ref}
       onPointerEnter={(e) => {
@@ -208,6 +215,7 @@ export function Favorites({
       }}
     >
       <button
+        data-testid="favorites-favorite-brushes"
         aria-label="Favorite brushes"
         aria-expanded={shown}
         title="Favorite brushes"
@@ -227,6 +235,7 @@ export function Favorites({
           <div className={s.heading}>
             <h2>Favorites</h2>
             <button
+              data-testid="favorites-all-brushes"
               onClick={() => {
                 hide();
                 open();
@@ -254,7 +263,10 @@ export function Favorites({
           ) : (
             <p>Star brushes in the library to keep them here.</p>
           )}
-          <button onClick={() => options.update(star(c, id))}>
+          <button
+            data-testid="favorites-button"
+            onClick={() => options.update(star(c, id))}
+          >
             <Star />
             {c.stars.includes(id) ? "Unstar" : "Star"}{" "}
             {c.custom.find((p) => p.id === id)?.name ??
@@ -294,10 +306,11 @@ export function BrushPicker(options: Options & { close: () => void }) {
   ];
   return (
     <Panel title="Brushes" close={options.close} large>
-      <div className={s.pickerRow}>
+      <div data-testid="brush-picker" className={s.pickerRow}>
         <label className={s.search}>
           <Search />
           <input
+            data-testid="brush-picker-search-brushes"
             aria-label="Search brushes"
             placeholder={
               "Search " +
@@ -311,7 +324,11 @@ export function BrushPicker(options: Options & { close: () => void }) {
             }}
           />
         </label>
-        <button onClick={() => edit(true)} title="Customize the current brush">
+        <button
+          data-testid="brush-picker-edit"
+          onClick={() => edit(true)}
+          title="Customize the current brush"
+        >
           <SlidersHorizontal />
           Create brush
         </button>
@@ -323,6 +340,7 @@ export function BrushPicker(options: Options & { close: () => void }) {
           ...groups,
         ].map((g) => (
           <button
+            data-testid="brush-picker-button"
             key={g}
             aria-pressed={group === g}
             onClick={() => {

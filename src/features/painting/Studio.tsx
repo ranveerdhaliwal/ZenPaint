@@ -92,7 +92,8 @@ export function Studio() {
       library?.close();
     };
   }, []);
-  if (!session) return <main className={s.studio} aria-busy="true" />;
+  if (!session)
+    return <main data-testid="studio" className={s.studio} aria-busy="true" />;
   return (
     <Workspace
       key={session.doc.info.id}
@@ -130,20 +131,33 @@ function Workspace({
   const [focus, setFocus] = useState(false);
   const [mode, panel] = useState<Mode>(null);
   const [status, state] = useState<"saving" | "saved" | "error">("saving");
-  const [collection, setCollection] = useState<Collection>(() => {
+  const [initialCollection] = useState<Collection | null>(() => {
     try {
       return readCollection();
     } catch {
-      return { stars: [], custom: [] };
+      return null;
     }
   });
-  const [warning, warn] = useState("");
+  const [collection, setCollection] = useState<Collection>(
+    initialCollection ?? { stars: [], custom: [] },
+  );
+  const [warning, warn] = useState(
+    initialCollection
+      ? ""
+      : "Saved brushes could not be read. Using a temporary palette.",
+  );
   const [daily, setDaily] = useState(info.daily);
   const { step = 0, guided = false, reference = true } = daily ?? {};
   const study = studies.find((s) => s.id === info.daily?.id);
   function update(c: Collection) {
     setCollection(c);
     try {
+      if (!initialCollection) {
+        warn(
+          "Brush changes are temporary. Check browser storage and reopen the studio.",
+        );
+        return;
+      }
       writeCollection(c);
     } catch {
       warn("Couldn’t save brushes in this browser.");
@@ -374,6 +388,7 @@ function Workspace({
   }
   return (
     <main
+      data-testid="workspace"
       ref={root}
       data-save={status}
       className={s.studio + " " + (focus ? s.focus : "")}
@@ -537,6 +552,7 @@ function Workspace({
           </div>
           <label className={s.size}>
             <input
+              data-testid="workspace-brush-size"
               type="range"
               aria-label="Brush size"
               value={tool.size}
@@ -568,7 +584,9 @@ function Workspace({
       {warning && status !== "error" && (
         <div className={s.problem} role="alert">
           {warning}
-          <button onClick={() => warn("")}>Dismiss</button>
+          <button data-testid="workspace-warn" onClick={() => warn("")}>
+            Dismiss
+          </button>
         </div>
       )}
       {mode === "daily" && (
@@ -597,6 +615,7 @@ function Workspace({
           Couldn’t save locally. Export a backup.
           {db && (
             <button
+              data-testid="workspace-save-a-copy"
               onClick={() => {
                 const copy = fresh(
                   width,
@@ -613,7 +632,9 @@ function Workspace({
               Save a copy
             </button>
           )}
-          <button onClick={() => show("export")}>Export</button>
+          <button data-testid="workspace-show" onClick={() => show("export")}>
+            Export
+          </button>
         </div>
       )}
       {mode === "brushes" && <BrushPicker {...brushOptions} close={close} />}
