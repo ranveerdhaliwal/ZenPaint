@@ -33,6 +33,7 @@ export class Stroke {
   private water: number;
   private carrying = 0;
   private deposit = 0;
+  private clock: number | undefined;
   private last: Vertex;
   private speed = 0;
   private distance = 0;
@@ -53,6 +54,7 @@ export class Stroke {
     private scale: number,
     seed: number,
   ) {
+    this.clock = point.clock;
     this.diameter = tool.size * scale;
     if (tool.tip && !tool.erase && !tool.blend)
       this.tip = new Tip(tool, this.diameter, seed);
@@ -96,6 +98,7 @@ export class Stroke {
     );
   }
   add(p: Point) {
+    this.clock = p.clock;
     const a = this.last,
       length = Math.hypot(p.x - a.x, p.y - a.y);
     if (
@@ -183,7 +186,7 @@ export class Stroke {
       base,
       pixels: { width, height },
     } = this.surface;
-    const now = performance.now(),
+    const now = this.clock ?? performance.now(),
       smudge = this.tool.blend;
     let weight = 0;
     const color = [0, 0, 0];

@@ -1,6 +1,7 @@
 import { exportFile, importFile, type Library, type Painting } from "./library";
 import { readCollection, validate, type Collection } from "./presets";
 import { localDay } from "./studies";
+import { maxProject } from "./recording";
 
 type Index = {
   format: "zenpaint-gallery-1";
@@ -22,19 +23,19 @@ function raster(p: Painting, pixels: ImageData) {
   return canvas;
 }
 // Encode one painting at a time. Never hold a gallery of decoded canvases.
-export async function archive(db: Library) {
+export async function archive(db: Library, brushes?: Collection) {
   const list = await db.list();
   if (!list.length) throw Error();
   const index: Index = {
     format: "zenpaint-gallery-1",
-    brushes: readCollection(),
+    brushes: brushes ? validate(brushes) : readCollection(),
     entries: [],
   };
   const parts: Blob[] = [];
   for (const p of list) {
-    const { info, pixels } = await db.read(p.id);
+    const { info, pixels, recording } = await db.read(p.id);
     const canvas = raster(info, pixels as ImageData);
-    const blob = await exportFile(canvas, info, "zenpaint");
+    const blob = await exportFile(canvas, info, "zenpaint", recording);
     canvas.width = 0;
     index.entries.push({ size: blob.size, digest: await checksum(blob) });
     parts.push(blob);
@@ -73,16 +74,16 @@ export async function restore(db: Library, file: Blob) {
       if (
         !Number.isSafeInteger(size) ||
         size < 1 ||
-        size > 40 * 1024 * 1024 ||
+        size > maxProject ||
         offset + size > file.size
       )
         throw Error();
       const blob = file.slice(offset, offset + size);
       if ((await checksum(blob)) !== digest) throw Error();
-      const { info, pixels } = await importFile(blob);
+      const { info, pixels, recording } = await importFile(blob);
       info.name = info.name.slice(0, 70) + " restored";
       const canvas = raster(info, pixels as ImageData);
-      await db.save(info, canvas, undefined, true);
+      await db.save(info, canvas, undefined, true, recording);
       copies.push(info);
       canvas.width = 0;
       offset += size;

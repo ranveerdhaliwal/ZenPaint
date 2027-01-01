@@ -1,6 +1,8 @@
 import { validTool } from "./presets";
 import { type Tool, initialTool } from "./materials";
 import { type Region } from "./sheet";
+import { validEntry, type Entry } from "./journal";
+import { maxProject, pack, unpack, type Recording } from "./recording";
 
 export type Painting = {
   id: string;
@@ -12,6 +14,8 @@ export type Painting = {
   updated: number;
   revision: string | 0;
   thumb: string;
+  journal?: Entry;
+  recorded?: boolean;
   daily?: {
     id: number;
     step: number;
@@ -20,7 +24,11 @@ export type Painting = {
     day?: number;
   };
 };
-export type DocumentData = { info: Painting; pixels?: ImageData | "example" };
+export type DocumentData = {
+  info: Painting;
+  pixels?: ImageData | "example";
+  recording?: Recording;
+};
 export const sizeOK = (w: number, h: number) =>
   [w, h].every((n) => Number.isInteger(n) && n >= 1 && n <= 4096) &&
   w * h <= 8388608;
@@ -32,13 +40,15 @@ export function fresh(
   dark: boolean,
 ): Painting {
   if (!sizeOK(width, height)) throw Error("Choose a smaller canvas.");
+  const id = crypto.randomUUID();
   return {
     width,
     height,
     name: name.trim().slice(0, 80) || "Untitled",
     tool: { ...tool, erase: false, blend: false },
     dark,
-    id: crypto.randomUUID(),
+    id,
+    journal: { origin: id, colors: [] },
     updated: Date.now(),
     revision: 0,
     thumb: "",
@@ -104,11 +114,14 @@ export class Library {
     return id ? this.read(id) : example();
   }
   async read(id: string): Promise<DocumentData> {
-    const tx = this.db.transaction(["gallery", "tiles"]);
-    const [info, keys, tiles] = await Promise.all([
+    const tx = this.db.transaction(["gallery", "tiles", "session"]);
+    const [info, keys, tiles, recording] = await Promise.all([
       dbRequest<Painting>(tx.objectStore("gallery").get(id)),
       dbRequest(tx.objectStore("tiles").getAllKeys(range(id))),
       dbRequest<Uint8ClampedArray[]>(tx.objectStore("tiles").getAll(range(id))),
+      dbRequest<Recording | undefined>(
+        tx.objectStore("session").get("replay-" + id),
+      ),
     ]);
     if (
       !info ||
@@ -130,12 +143,26 @@ export class Library {
           ((y + j) * width + x) * 4,
         );
     });
-    return { info, pixels };
+    return { info, pixels, ...(recording ? { recording } : {}) };
   }
   select(id: string) {
     const tx = this.db.transaction("session", "readwrite");
     tx.objectStore("session").put(id, "current");
     return done(tx);
+  }
+  async annotate(p: Painting, journal: Entry) {
+    if (!validEntry(journal)) throw Error("Invalid painting details");
+    const tx = this.db.transaction("gallery", "readwrite");
+    const store = tx.objectStore("gallery"),
+      read = store.get(p.id);
+    const expected = p.revision;
+    const next = { ...p, journal, revision: crypto.randomUUID() };
+    read.onsuccess = () => {
+      if (!read.result || read.result.revision !== expected) tx.abort();
+      else store.put(next);
+    };
+    await done(tx);
+    return next;
   }
   // IDB serializes these transactions in creation order. Every dirty tile
   // and its thumbnail become visible together, even on interrupted saves.
@@ -144,6 +171,7 @@ export class Library {
     canvas: HTMLCanvasElement,
     rect?: Region,
     stage = false,
+    recording?: Recording,
   ) {
     const { width, height, id } = info;
     const preview = document.createElement("canvas");
@@ -190,6 +218,12 @@ export class Library {
         }
       }
       info.thumb = thumb;
+      if (recording) {
+        info.recorded = recording.lines.length > 0;
+        const store = tx.objectStore("session");
+        if (info.recorded) store.put(recording, "replay-" + id);
+        else store.delete("replay-" + id);
+      }
       if (!stage) {
         gallery.put({ ...info, updated: Date.now(), revision: next });
         tx.objectStore("session").put(id, "current");
@@ -233,8 +267,19 @@ export class Library {
     };
     return done(tx);
   }
-  remove(id: string) {
-    const tx = this.db.transaction(["gallery", "tiles"], "readwrite");
+  remove(id: string, revision?: Painting["revision"]) {
+    const tx = this.db.transaction(
+      ["gallery", "tiles", "session"],
+      "readwrite",
+    );
+    tx.objectStore("session").delete("replay-" + id);
+    const check = tx.objectStore("gallery").get(id);
+    check.onsuccess = () => {
+      // A gallery confirmation only covers the version that was displayed.
+      // Restore rollback can remove unpublished tiles without a gallery row.
+      if (revision !== undefined && check.result?.revision !== revision)
+        tx.abort();
+    };
     tx.objectStore("tiles").delete(range(id));
     tx.objectStore("gallery").delete(id);
     return done(tx);
@@ -246,6 +291,7 @@ export async function exportFile(
   canvas: HTMLCanvasElement,
   info: Painting,
   format: Format,
+  recording?: Recording,
 ) {
   const type = format === "jpeg" ? "image/jpeg" : "image/png";
   const png = await new Promise<Blob>((resolve, reject) =>
@@ -260,8 +306,12 @@ export async function exportFile(
   );
   if (format !== "zenpaint") return png;
   const { name, width, height, tool, dark, daily } = info;
+  const { parts, meta } = await pack(width, height, recording);
   const json = JSON.stringify({
-    version: 1,
+    version: parts.length ? 2 : 1,
+    ...meta,
+    pngSize: png.size,
+    journal: info.journal,
     name,
     width,
     height,
@@ -269,18 +319,36 @@ export async function exportFile(
     dark,
     daily,
   });
-  return new Blob([json, "\n", png], { type: "application/octet-stream" });
+  const file = new Blob([json, "\n", png, ...parts], {
+    type: "application/octet-stream",
+  });
+  if (file.size > maxProject) throw Error("Project too large");
+  return file;
 }
 export async function importFile(file: Blob): Promise<DocumentData> {
-  const bytes = new Uint8Array(await file.slice(0, 2048).arrayBuffer());
+  const bytes = new Uint8Array(await file.slice(0, 16384).arrayBuffer());
   const end = bytes.indexOf(10);
-  if (end < 0 || file.size > 40 * 1024 * 1024) throw Error();
-  const { version, name, width, height, tool, dark, daily } = JSON.parse(
-    new TextDecoder().decode(bytes.slice(0, end)),
-  );
+  if (end < 0 || file.size > maxProject) throw Error();
+  const {
+    version,
+    name,
+    width,
+    height,
+    tool,
+    dark,
+    daily,
+    journal,
+    pngSize,
+    base,
+  } = JSON.parse(new TextDecoder().decode(bytes.slice(0, end)));
   const header = new DataView(bytes.buffer, end + 1);
   if (
-    version !== 1 ||
+    (version !== 1 && version !== 2) ||
+    (version === 2 &&
+      (!Number.isSafeInteger(pngSize) ||
+        pngSize < 24 ||
+        end + 1 + pngSize >= file.size)) ||
+    (journal !== undefined && !validEntry(journal)) ||
     typeof name !== "string" ||
     typeof dark !== "boolean" ||
     !sizeOK(width, height) ||
@@ -299,8 +367,13 @@ export async function importFile(file: Blob): Promise<DocumentData> {
     header.getUint32(20) !== height
   )
     throw Error();
+  const boundary = version === 2 ? end + 1 + pngSize : file.size;
+  const recording =
+    version === 2
+      ? await unpack(file.slice(boundary), base, width, height)
+      : undefined;
   const image = await createImageBitmap(
-    file.slice(end + 1, file.size, "image/png"),
+    file.slice(end + 1, boundary, "image/png"),
   );
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -311,8 +384,11 @@ export async function importFile(file: Blob): Promise<DocumentData> {
   return {
     info: {
       ...fresh(width, height, name, tool, dark),
+      ...(journal ? { journal } : {}),
+      ...(recording ? { recorded: true } : {}),
       ...(daily ? { daily } : {}),
     },
     pixels: ctx.getImageData(0, 0, width, height),
+    ...(recording ? { recording } : {}),
   };
 }

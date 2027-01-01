@@ -98,7 +98,13 @@
   }
 }
 .begin {
-  gap: 10px;
+  gap: 8px;
+}
+.revisit {
+  min-height: 44px;
+  padding: 8px 16px;
+  color: #f4ba9f;
+  background: #473731;
 }
 .begin button {
   flex: 1;

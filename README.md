@@ -28,6 +28,16 @@ Each day pairs a public-domain artwork with a brush and eight colors. Pick **Fre
 
 The initial collection rotates through [14 works from the Art Institute of Chicago](docs/research/REFERENCES.md#image-sources). Every past date stays available in **Daily → Archive**. Choose a month, pick a painting, and return to your own study through **Gallery**. The reference image stays out of your exported painting.
 
+## Your painting journal
+
+Open **Gallery → Year in Color**. Each work contributes its own textured mark, drawn from the pigments on the sheet. Unpainted days take no space. Two paintings on the same afternoon each get a mark. Painting an older daily prompt uses the day you first painted it.
+
+- Switch between **Year in Color**, **Garden**, **Mosaic** and **Sketchbook**. Filter by month, year, seasonal group, collection, favorite or color. **Use palette** starts a fresh sheet with the selection's common pigments.
+- Tap a mark to revisit the painting, borrow its colors, start another attempt or compare it with another work. In **Daily**, you can also borrow your latest palette or revisit an earlier attempt at the same study.
+- The notebook icon on a Gallery card opens its page. In **Details**, add an older work by setting its date, write a private note, choose a featured pigment, assign a collection, favorite a painting or hide it from the journal. A hidden painting stays in Gallery.
+- **Keepsakes** previews a high-resolution PNG for the current view, one painting or a comparison. Choose a poster, square or wallpaper. Add initials to stamp the download without changing your painting. **Print sketchbook** uses the original artwork, one per page. Titles and dates are optional.
+- **Exhibition** loops through the selection. **Recap** plays it once. Open an individual recording for **Replay**. Video downloads use the available browser encoder and run in real time, so leave the tab visible. Older paintings begin replay at the image we have, followed by newly recorded strokes.
+
 ## Run locally
 
 Use Node.js 24 and pnpm 11.2.2.
@@ -52,7 +62,9 @@ ZenPaint autosaves each completed stroke, undo and redo in your browser. Use the
 | Back up all paintings, brushes and favorites | **Gallery → Backups → Export gallery** |
 | Recover a library | **Gallery → Backups → Restore from file** adds copies and merges brush presets |
 
-The studio keeps the two latest daily snapshots in the same browser while you use it. **Keep a separate exported backup** before clearing browser data or changing devices. A `.zenpaint` project stores a flattened, lossless image with paper, tool and guide settings. Reopened paint is dry and undo history starts fresh.
+The studio keeps the two latest daily snapshots in the same browser while you use it. **Keep a separate exported backup** before clearing browser data or changing devices. A `.zenpaint` project stores a lossless image, paper, tool, guide and journal details, plus a recording when available. Reopened paint is dry and undo history starts fresh. Newer projects with replay use format v2 and require this version of ZenPaint or later. You can still open v1 projects. Repeated gallery restores add safe copies while keeping one mark per original until a copy is painted on.
+
+**Projects and gallery backups contain private notes and recorded strokes**, including work later covered by paint. Share a finished PNG or JPEG when you only want to share what is visible. A replay can reveal earlier marks. The project size limit is 128 MiB per painting. If browser storage fills up, keep the tab open and export your artwork.
 
 ## Keyboard shortcuts
 

@@ -179,6 +179,10 @@ try {
   await ready();
   await click("Gallery");
   await click("Backups");
+  assert.match(
+    await p.getByTestId("backup-privacy").innerText(),
+    /private notes.*strokes/i,
+  );
   const pending = p.waitForEvent("download");
   await click("Export gallery");
   const file = await (await pending).path();

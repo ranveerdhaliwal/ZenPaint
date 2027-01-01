@@ -1,5 +1,6 @@
 import { dials, ranges, tips } from "./brushSettings";
 import { materials, type Tool } from "./materials";
+import { isPalette } from "./journal";
 export type Preset = { id: string; name: string; tool: Tool };
 export type Collection = { stars: string[]; custom: Preset[] };
 const key = "zenpaint.brushes.1";
@@ -11,6 +12,8 @@ export function validTool(t: Tool) {
     typeof t.color === "string" &&
     /^#[a-f0-9]{6}$/i.test(t.color) &&
     typeof t.size === "number" &&
+    (t.swatches === undefined ||
+      (isPalette(t.swatches) && t.swatches.length > 0)) &&
     (t.tip === undefined || (t.medium === "gouache" && tips.includes(t.tip))) &&
     [t.blend, t.erase].every(
       (v) => v === undefined || typeof v === "boolean",
@@ -53,13 +56,23 @@ export function readCollection(): Collection {
   const json = localStorage.getItem(key);
   return json === null ? { stars: [], custom: [] } : validate(JSON.parse(json));
 }
-export function writeCollection(c: Collection) {
+export function writeCollection(c: Collection, expected?: Collection) {
   // Do not let the fallback palette overwrite unreadable custom brushes.
   const next = JSON.stringify(validate(c));
   const original = localStorage.getItem(key);
   if (original === next) return;
-  if (original !== null) validate(JSON.parse(original));
+  const actual =
+    original === null
+      ? { stars: [], custom: [] }
+      : validate(JSON.parse(original));
+  if (expected && JSON.stringify(actual) !== JSON.stringify(expected))
+    throw Error("Brush collection changed in another tab");
   localStorage.setItem(key, next);
+}
+export function saveBrushes(next: Collection, expected: Collection) {
+  const save = () => writeCollection(next, expected);
+  if (navigator.locks) return navigator.locks.request(key, save);
+  return Promise.resolve().then(save);
 }
 export function mergeCollection(a: Collection, b: Collection): Collection {
   const existing = new Set(a.custom.map((preset) => preset.id));

@@ -970,8 +970,10 @@ export type Tool = {
   smoothing?: number;
   preset?: string;
   palette?: string;
+  swatches?: string[];
 };
 export type Point = {
+  clock?: number;
   x: number;
   y: number;
   t: number;
