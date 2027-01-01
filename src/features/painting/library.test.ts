@@ -1,4 +1,5 @@
 import { expect, it, afterEach, beforeEach } from "vitest";
+import { timeline } from "./journal";
 import { archive, restore, dailyBackup } from "./backup";
 import {
   openLibrary,
@@ -122,6 +123,27 @@ it("rejects corrupt headers and rolls back partial restores", async () => {
     expect(await db.list()).toHaveLength(2);
   }
 });
+
+it("round trips journal details and rejects competing metadata edits", async () => {
+  const p = painting();
+  await db.save(p, canvas);
+  const journal = {
+    origin: p.id,
+    day: 123,
+    colors: ["#123456"],
+    note: "🌊".repeat(300),
+    collection: "Seas",
+  };
+  await db.annotate(p, journal);
+  await expect(db.annotate(p, { ...journal, note: "stale" })).rejects.toThrow();
+  const { data } = await archive(db);
+  await restore(db, data);
+  await restore(db, data);
+  const all = await db.list();
+  expect(all).toHaveLength(3);
+  expect(timeline(all)).toHaveLength(1);
+  expect(all.every((q) => q.journal?.note === journal.note)).toBe(true);
+});
 it("retries failed backups, coalesces duplicate writes and retains two days", async () => {
   await expect(dailyBackup(db)).rejects.toThrow();
   await db.save(painting(), canvas);
@@ -175,4 +197,29 @@ it("preserves current preset definitions when merging a repeat import", () => {
   expect(mergeCollection(brushes, { stars: [id], custom: [changed] })).toEqual(
     brushes,
   );
+});
+
+it("does not delete a painting edited after the gallery loaded", async () => {
+  const p = painting();
+  await db.save(p, canvas);
+  const revision = p.revision;
+  p.name = "Later changes";
+  await db.save(p, canvas);
+  await expect(db.remove(p.id, revision)).rejects.toThrow();
+  expect((await db.read(p.id)).info.name).toBe("Later changes");
+});
+
+it("does not let a stale collection erase newer custom brushes", () => {
+  const stale = readCollection();
+  writeCollection({ ...brushes, stars: [id] });
+  expect(() => writeCollection({ ...stale, stars: ["oil"] }, stale)).toThrow();
+  expect(readCollection().stars).toEqual([id]);
+});
+
+it("can export artwork with temporary brushes when stored presets are corrupt", async () => {
+  await db.save(painting(), canvas);
+  localStorage.setItem("zenpaint.brushes.1", "{bad");
+  const { data } = await archive(db, brushes);
+  expect(await restore(db, data)).toEqual(brushes);
+  expect(localStorage.getItem("zenpaint.brushes.1")).toBe("{bad");
 });

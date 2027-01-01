@@ -1,5 +1,7 @@
 import { ToolButton } from "./ToolButton";
-import { useState, useLayoutEffect, useRef } from "react";
+import { useState, useLayoutEffect, useRef, useEffect } from "react";
+import { timeline, swatches } from "./journal";
+import type { Painting, Library } from "./library";
 import {
   ChevronLeft,
   ChevronRight,
@@ -110,11 +112,37 @@ function Archive({
     </>
   );
 }
-export function Daily({ start }: { start: (doc: DocumentData) => void }) {
+export function Daily({
+  start,
+  db,
+  revisit,
+}: {
+  start: (doc: DocumentData) => void;
+  db?: Library | null;
+  revisit?: (id: string) => void;
+}) {
+  const [past, setPast] = useState<Painting[]>([]);
+  const [historyError, historyFailed] = useState(false);
+  const [usePalette, borrow] = useState(false);
+  useEffect(() => {
+    let live = true;
+    db?.list()
+      .then((items) => {
+        if (live) setPast(timeline(items).reverse());
+      })
+      .catch(() => {
+        if (live) historyFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [db]);
   const today = Math.max(firstDay, localDay());
   const [day, setDay] = useState(today),
     [browsing, browse] = useState(false);
   const study = studyFor(day);
+  const prior = past.find((p) => p.daily?.id === study.id);
+  const colors = usePalette && past[0] ? swatches(past[0]) : study.colors;
   if (browsing)
     return (
       <Archive
@@ -135,8 +163,9 @@ export function Daily({ start }: { start: (doc: DocumentData) => void }) {
       (guided ? "Study · " : "Free · ") + study.title,
       {
         ...initialTool(study.medium),
-        palette: String(study.id),
-        color: study.colors[1]!,
+        palette: usePalette ? "personal" : String(study.id),
+        ...(usePalette ? { swatches: [...colors] } : {}),
+        color: colors[1] ?? colors[0]!,
       },
       false,
     );
@@ -184,11 +213,26 @@ export function Daily({ start }: { start: (doc: DocumentData) => void }) {
         <img alt={study.title} src={"/studies/" + study.id + ".jpg"} />
         <div>
           <Credit study={study} />
-          <Chips colors={study.colors} />
+          {historyError && (
+            <small role="alert" data-testid="daily-history-error">
+              Couldn’t load earlier paintings. You can still start this study.
+            </small>
+          )}
+          <Chips colors={colors} />
+          {past[0] && (
+            <button
+              className={s.revisit}
+              data-testid="daily-borrow"
+              aria-pressed={usePalette}
+              onClick={() => borrow(!usePalette)}
+            >
+              {usePalette ? "Use study colors" : "Use my latest palette"}
+            </button>
+          )}
           <p>
-            Start with {materials[study.medium].name} and these eight colors.
-            Follow four steps with the original beside you, or make something of
-            your own.
+            Start with {materials[study.medium].name} and these colors. Follow
+            four steps with the original beside you, or make something of your
+            own.
           </p>
           <div className={s.begin}>
             <button data-testid="daily-free-paint" onClick={() => begin(false)}>
@@ -202,6 +246,15 @@ export function Daily({ start }: { start: (doc: DocumentData) => void }) {
               Paint along
             </button>
           </div>
+          {prior && revisit && (
+            <button
+              className={s.revisit}
+              data-testid="daily-revisit"
+              onClick={() => revisit(prior.id)}
+            >
+              Revisit my last study
+            </button>
+          )}
         </div>
       </div>
     </>
@@ -295,6 +348,9 @@ export function Palettes({
 }) {
   const options = [
     { key: "", name: "Follow brush", colors: materials[tool.medium].colors },
+    ...(tool.swatches
+      ? [{ key: "personal", name: "From my paintings", colors: tool.swatches }]
+      : []),
     ...palettes,
   ];
   return (
@@ -325,7 +381,9 @@ export function Swatches({
   open: () => void;
 }) {
   const colors: readonly string[] =
-    palettes.find((p) => p.key === tool.palette)?.colors ??
+    (tool.palette === "personal"
+      ? tool.swatches
+      : palettes.find((p) => p.key === tool.palette)?.colors) ??
     materials[tool.medium].colors;
   const active = colors.indexOf(tool.color);
   const bar = useRef<HTMLDivElement>(null),

@@ -1,0 +1,309 @@
+.journal,
+.stack,
+.details,
+.book,
+.paper,
+.paper section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.journal {
+  --accent: #efab8b;
+  --surface: #333336;
+}
+.preview {
+  max-width: 100%;
+  max-height: 38dvh;
+  object-fit: contain;
+  align-self: center;
+  border-radius: 4px;
+}
+.film {
+  display: block;
+  width: 100%;
+  height: min(45dvh, 420px);
+  object-fit: contain;
+  background: #171719;
+  border-radius: 12px;
+}
+.journal progress {
+  width: 100%;
+  height: 4px;
+}
+.cinema {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100dvh;
+  padding: var(--panel-inset);
+  justify-content: center;
+}
+.cinema .film {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+dialog:has(.cinema) {
+  max-height: 100dvh;
+  max-width: 100vw;
+  width: 100vw;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+  background: #171719;
+}
+dialog:has(.cinema) > div {
+  max-height: 100dvh;
+  padding: 0;
+}
+dialog:has(.cinema) > div > div:first-child {
+  display: none;
+}
+.cinema .row {
+  opacity: 0.18;
+  transition: opacity 0.25s;
+}
+.cinema:hover .row,
+.cinema:focus-within .row {
+  opacity: 1;
+}
+@media (hover: none) {
+  .cinema .row {
+    opacity: 1;
+  }
+}
+.stamp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.journal .stamp input {
+  max-width: 100px;
+}
+.row,
+.colors,
+.nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.row {
+  justify-content: space-between;
+}
+.row strong {
+  font:
+    22px Georgia,
+    serif;
+  min-width: 0;
+}
+.journal :is(button, select),
+.nav button,
+.details textarea,
+.details input {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+.journal select {
+  cursor: pointer;
+}
+.nav {
+  justify-content: space-between;
+}
+.nav button {
+  background: #3a3332;
+  color: #f2b99e;
+}
+.nav button:hover {
+  background: #50433f;
+}
+.journal button:hover:enabled {
+  background: #46464a;
+}
+.journal button[aria-pressed="true"],
+.journal .primary {
+  background: var(--accent);
+  color: #251c18;
+}
+.journal button[aria-pressed="true"]:hover:enabled,
+.journal .primary:hover:enabled {
+  background: #ffc7aa;
+}
+.journal figure,
+.journal blockquote,
+.journal h3 {
+  margin: 0;
+}
+.journal figure {
+  min-width: 0;
+  text-align: center;
+}
+.journal .image,
+.book button,
+.paper {
+  background: #efe9db;
+  color: #493d34;
+  border-radius: 16px;
+}
+.journal .image {
+  width: 100%;
+  padding: 16px;
+  background: #1c1c1e;
+}
+.image img,
+.book img {
+  display: block;
+  width: 100%;
+  height: clamp(136px, 30dvh, 320px);
+  object-fit: contain;
+}
+.journal figcaption {
+  padding-top: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.journal blockquote {
+  white-space: pre-wrap;
+  user-select: text;
+  font:
+    italic 18px/1.5 Georgia,
+    serif;
+}
+.journal .colors {
+  gap: 4px;
+}
+.colors button {
+  padding: 0;
+  min-width: 44px;
+  border-radius: 50%;
+  border: 6px solid #262628;
+  box-shadow: inset 0 0 0 1px #ffffff40;
+}
+.colors button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+.details label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.details textarea {
+  background: #1e1e21;
+  padding: 12px;
+  resize: vertical;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.paper {
+  padding: var(--panel-inset);
+  gap: 24px;
+  background-image: radial-gradient(#bda37f29 0.65px, transparent 0.9px);
+  background-size: 4px 4px;
+}
+.paper h3 {
+  font:
+    20px Georgia,
+    serif;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 92px), 1fr));
+  gap: 8px;
+}
+.grid button {
+  padding: 0;
+  background: none;
+  min-width: 44px;
+  width: 100%;
+  max-width: 224px;
+  justify-self: center;
+}
+.grid button:hover:enabled,
+.book button:hover:enabled {
+  background: #ac8d6d21;
+}
+.grid canvas,
+.grid img {
+  display: block;
+  aspect-ratio: 4/3;
+  width: 100%;
+  object-fit: contain;
+}
+.grid button:focus-visible,
+.book button:focus-visible {
+  outline-color: #914324;
+}
+.book {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: #efe9db;
+  padding: 16px;
+  border-radius: 16px;
+}
+.book button {
+  flex-direction: column;
+  gap: 12px;
+  font:
+    16px Georgia,
+    serif;
+}
+@media (max-width: 39.99rem) {
+  .pair,
+  .book {
+    grid-template-columns: 1fr;
+  }
+  .journal .row {
+    justify-content: flex-start;
+  }
+  .journal :is(select, button) {
+    font-size: 13px;
+  }
+  .grid {
+    grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  }
+}
+@media (max-width: 23rem) {
+  .journal .back span {
+    display: none;
+  }
+  .journal .row {
+    gap: 4px;
+  }
+  .journal .row > button:has(svg:only-child) {
+    min-width: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .grid button {
+    animation: appear 0.38s ease-out backwards;
+  }
+  .grid button:hover {
+    transform: translateY(-3px);
+  }
+  .journal figure {
+    animation: appear 0.26s ease-out;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}

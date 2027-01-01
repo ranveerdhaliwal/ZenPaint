@@ -47,13 +47,15 @@ import { Gallery } from "./Gallery";
 import { downloadBlob } from "./download";
 import {
   readCollection,
-  writeCollection,
+  saveBrushes,
   mergeCollection,
   type Collection,
   type Preset,
 } from "./presets";
 import { Daily, Guide, Reference, Swatches, Palettes } from "./Daily";
-import { studies } from "./studies";
+import { studies, localDay } from "./studies";
+import { painted, pigments } from "./journal";
+import { Recorder } from "./recording";
 import { Favorites, BrushPicker, BrushSwitch } from "./BrushPicker";
 import s from "./Studio.module.css";
 
@@ -66,14 +68,19 @@ type Mode =
   | "new"
   | "export"
   | null;
-type Session = { db: Library | null; doc: DocumentData };
+type Session = {
+  db: Library | null;
+  doc: DocumentData;
+  failedLoad?: boolean;
+  generation?: number;
+};
 async function startup(): Promise<Session> {
   let db: Library | null = null;
   try {
     db = await openLibrary();
     return { db, doc: await db.resume() };
   } catch {
-    return { db, doc: example() };
+    return { db, doc: example(), failedLoad: true };
   }
 }
 export function Studio() {
@@ -96,9 +103,11 @@ export function Studio() {
     return <main data-testid="studio" className={s.studio} aria-busy="true" />;
   return (
     <Workspace
-      key={session.doc.info.id}
+      key={session.generation ?? 0}
       {...session}
-      open={(doc) => set({ ...session, doc })}
+      open={(doc) =>
+        set({ db: session.db, doc, generation: (session.generation ?? 0) + 1 })
+      }
     />
   );
 }
@@ -106,10 +115,12 @@ export function Studio() {
 function Workspace({
   db,
   doc,
+  failedLoad,
   open,
 }: {
   db: Library | null;
   doc: DocumentData;
+  failedLoad?: boolean;
   open: (doc: DocumentData) => void;
 }) {
   const { info } = doc,
@@ -119,6 +130,9 @@ function Workspace({
   const cursor = useRef<HTMLSpanElement>(null);
   const current = useRef<Sheet | null>(null);
   const pointer = useRef<number | null>(null);
+  const started = useRef(0);
+  const drawing = useRef(info.tool);
+  const [recorder] = useState(() => new Recorder(doc.pixels, doc.recording));
   const [tool, setTool] = useState<Tool>(info.tool);
   const latest = useRef(tool);
   latest.current = tool;
@@ -130,6 +144,7 @@ function Workspace({
   const [history, setHistory] = useState({ undo: false, redo: false });
   const [focus, setFocus] = useState(false);
   const [mode, panel] = useState<Mode>(null);
+  const [page, visit] = useState<string | null>(null);
   const [status, state] = useState<"saving" | "saved" | "error">("saving");
   const [initialCollection] = useState<Collection | null>(() => {
     try {
@@ -151,24 +166,24 @@ function Workspace({
   const study = studies.find((s) => s.id === info.daily?.id);
   function update(c: Collection) {
     setCollection(c);
-    try {
-      if (!initialCollection) {
-        warn(
-          "Brush changes are temporary. Check browser storage and reopen the studio.",
-        );
-        return;
-      }
-      writeCollection(c);
-    } catch {
-      warn("Couldn’t save brushes in this browser.");
+    if (!initialCollection) {
+      warn(
+        "Brush changes are temporary. Check browser storage and reopen the studio.",
+      );
+      return;
     }
+    void saveBrushes(c, collection).catch(() => {
+      warn(
+        "Brush changes are temporary. Export your gallery before reopening to check for changes in another tab.",
+      );
+    });
   }
-  useDailyBackup(db, doc, warn);
+  useDailyBackup(failedLoad || !initialCollection ? null : db, doc, warn);
   function saveSettings() {
     persist({ x: 0, y: 0, w: 0, h: 0 });
   }
   const serial = useRef(0);
-  const failed = useRef(false);
+  const failed = useRef(!!failedLoad);
   function persist(region?: Region) {
     if (!db || failed.current) {
       state("error");
@@ -182,9 +197,12 @@ function Workspace({
     }
     try {
       info.tool = latest.current;
-      db.save(info, canvas.current!, region).then(() => {
-        if (token === serial.current && !failed.current) state("saved");
-      }, failure);
+      db.save(info, canvas.current!, region, false, recorder.recording).then(
+        () => {
+          if (token === serial.current && !failed.current) state("saved");
+        },
+        failure,
+      );
     } catch {
       failure();
     }
@@ -199,7 +217,8 @@ function Workspace({
         doc.pixels,
       ));
       sheet.show();
-      if (info.revision === 0) persist();
+      if (failedLoad) state("error");
+      else if (info.revision === 0) persist();
       else
         db!.select(info.id).then(
           () => {
@@ -240,6 +259,7 @@ function Workspace({
     const base = preset?.tool ?? settings.current[m] ?? initialTool(m);
     setTool({
       ...base,
+      ...(tool.swatches ? { swatches: tool.swatches } : {}),
       palette: tool.palette ?? "",
       color: tool.palette ? tool.color : base.color,
       erase: false,
@@ -270,19 +290,38 @@ function Workspace({
     )
       saveSettings();
   }, [tool]);
+  function saveMarks(region: Region) {
+    const sheet = current.current!;
+    const colors = !recorder.recording?.lines.length
+      ? []
+      : pigments(sheet.pixels, sheet.paper);
+    info.journal = painted(
+      info,
+      colors,
+      drawing.current.medium,
+      started.current,
+    );
+    persist(region);
+  }
   function finish() {
     if (pointer.current === null) return;
     pointer.current = null;
     const region = current.current!.end();
     setHistory(current.current!.state);
-    if (region) persist(region);
+    if (region) {
+      recorder.finish();
+      saveMarks(region);
+    }
   }
   function action(name: "undo" | "redo") {
     finish();
     const sheet = current.current!;
     const region = sheet.history(name === "redo");
     setHistory(sheet.state);
-    if (region) persist(region);
+    if (region) {
+      recorder.history(name === "redo");
+      saveMarks(region);
+    }
   }
   useEffect(() => {
     function unload(e: BeforeUnloadEvent) {
@@ -349,6 +388,9 @@ function Workspace({
     if (start) {
       if (e.button !== 0 || pointer.current !== null) return;
       pointer.current = e.pointerId;
+      started.current = localDay();
+      drawing.current = tool;
+      recorder.start(tool, scale, current.current!.nextSeed);
       node.setPointerCapture(e.pointerId);
     }
     if (pointer.current !== e.pointerId) return;
@@ -357,7 +399,7 @@ function Workspace({
         ? e.nativeEvent.getCoalescedEvents?.()
         : undefined;
     for (const sample of samples?.length ? samples : [e.nativeEvent]) {
-      const pt = pointFromEvent(sample, rect, scale);
+      const pt = recorder.sample(pointFromEvent(sample, rect, scale));
       if (start) current.current!.start(pt, tool, scale);
       else current.current!.move(pt);
     }
@@ -365,6 +407,7 @@ function Workspace({
 
   function show(next: Mode) {
     finish();
+    visit(null);
     panel(next);
   }
   function leave(next: DocumentData) {
@@ -379,7 +422,12 @@ function Workspace({
     open(next);
   }
   async function download(format: Format) {
-    const blob = await exportFile(canvas.current!, { ...info, tool }, format);
+    const blob = await exportFile(
+      canvas.current!,
+      { ...info, tool },
+      format,
+      recorder.recording,
+    );
     downloadBlob(
       blob,
       info.name.replace(/[^\p{L}\p{N} _-]/gu, "_") + "." + format,
@@ -582,7 +630,7 @@ function Workspace({
       </ToolButton>
 
       {warning && status !== "error" && (
-        <div className={s.problem} role="alert">
+        <div data-testid="brush-warning" className={s.problem} role="alert">
           {warning}
           <button data-testid="workspace-warn" onClick={() => warn("")}>
             Dismiss
@@ -591,7 +639,14 @@ function Workspace({
       )}
       {mode === "daily" && (
         <Panel title="Daily painting" close={close} large>
-          <Daily start={leave} />
+          <Daily
+            start={leave}
+            db={db}
+            revisit={(id) => {
+              visit(id);
+              panel("gallery");
+            }}
+          />
         </Panel>
       )}
       {mode === "reference" && study && (
@@ -611,8 +666,10 @@ function Workspace({
         </Panel>
       )}
       {status === "error" && (
-        <div className={s.problem} role="alert">
-          Couldn’t save locally. Export a backup.
+        <div data-testid="save-error" className={s.problem} role="alert">
+          {failedLoad && db
+            ? "Couldn’t reopen your last painting. This example is temporary. Open Gallery to recover a painting."
+            : "Couldn’t save locally. Export a backup."}
           {db && (
             <button
               data-testid="workspace-save-a-copy"
@@ -624,7 +681,14 @@ function Workspace({
                   tool,
                   info.dark,
                 );
-                Object.assign(info, copy);
+                Object.assign(info, {
+                  ...copy,
+                  journal: {
+                    ...info.journal,
+                    origin: copy.id,
+                    colors: info.journal?.colors ?? [],
+                  },
+                });
                 failed.current = false;
                 persist();
               }}
@@ -646,7 +710,9 @@ function Workspace({
       {mode === "gallery" && (
         <Panel title="Gallery" close={close} large>
           <Gallery
+            startPage={page}
             db={db}
+            collection={collection}
             current={info}
             merge={(c) => update(mergeCollection(collection, c))}
             open={leave}

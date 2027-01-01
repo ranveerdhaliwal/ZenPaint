@@ -72,6 +72,33 @@ dialog::backdrop {
   justify-content: space-between;
   gap: var(--space-3);
 }
+.galleryBar {
+  flex-wrap: wrap;
+}
+.galleryBar > div:first-child {
+  margin-inline-end: auto;
+}
+.galleryBar button {
+  min-height: 44px;
+}
+@media (max-width: 30rem) {
+  .galleryBar > button {
+    min-width: 44px;
+  }
+  .galleryBar > button span {
+    display: none;
+  }
+  .gallery .actions small {
+    flex-basis: 100%;
+  }
+  .gallery .actions button {
+    min-height: 40px;
+    flex: 1;
+  }
+}
+.actions {
+  flex-wrap: wrap;
+}
 .inner > .heading h2 {
   flex: 1;
   line-height: 1.2;

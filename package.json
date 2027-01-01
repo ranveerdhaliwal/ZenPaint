@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:browser": "node tests/studio.mjs && node tests/daily.mjs && node tests/workshop.mjs",
+    "test:browser": "node tests/studio.mjs && node tests/daily.mjs && node tests/workshop.mjs && node tests/recovery.mjs && node tests/journal.mjs",
     "format": "prettier --write src tests"
   },
   "dependencies": {

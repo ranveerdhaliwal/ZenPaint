@@ -63,12 +63,26 @@ export class Sheet {
   get state() {
     return { undo: this.undo.length > 0, redo: this.redo.length > 0 };
   }
+  get paper() {
+    return this.base;
+  }
   show() {
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.ctx.putImageData(this.pixels, 0, 0);
   }
-  start(point: Point, tool: Tool, scale: number) {
+  get nextSeed() {
+    return this.seed + 1;
+  }
+  dry() {
+    this.wet.fill(0);
+    this.previousWet.fill(0);
+  }
+  flush() {
+    if (this.brush) this.show();
+  }
+  start(point: Point, tool: Tool, scale: number, seed = this.nextSeed) {
+    this.seed = seed;
     this.smooth =
       tool.smoothing && !tool.erase && !tool.blend
         ? { last: point, target: point, amount: tool.smoothing, scale }
@@ -78,7 +92,7 @@ export class Sheet {
       !tool.blend &&
       materials[tool.medium].engine === "path"
     ) {
-      this.path = new PathBrush(this.ctx, tool, point, scale, ++this.seed);
+      this.path = new PathBrush(this.ctx, tool, point, scale, seed);
       return;
     }
     this.brush = new Stroke(
@@ -94,7 +108,7 @@ export class Sheet {
       tool,
       point,
       scale,
-      ++this.seed,
+      seed,
     );
     this.move(point);
   }

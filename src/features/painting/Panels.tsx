@@ -220,12 +220,19 @@ export function ExportPanel({
       <p>
         {info.name} · {info.width} × {info.height} px
       </p>
+      <p id="project-privacy" data-testid="project-privacy">
+        Projects include private notes and recorded strokes, even marks you
+        painted over. Share a PNG or JPEG for the finished image only.
+      </p>
       {options.map(([format, label, description]) => (
         <button
           data-testid="export-panel-button"
           key={format}
           disabled={busy}
           aria-label={"Export " + label}
+          aria-describedby={
+            format === "zenpaint" ? "project-privacy" : undefined
+          }
           onClick={async () => {
             fail(false);
             setBusy(true);

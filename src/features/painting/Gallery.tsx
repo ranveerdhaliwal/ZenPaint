@@ -1,7 +1,18 @@
 import { archive, dailyBackup, restore } from "./backup";
 import type { Collection } from "./presets";
 import { useEffect, useRef, useState } from "react";
-import { Copy, Trash2, Pencil, FileUp, Download, Check } from "lucide-react";
+import {
+  Copy,
+  Trash2,
+  Pencil,
+  FileUp,
+  Download,
+  Check,
+  NotebookPen,
+  Palette,
+} from "lucide-react";
+import { Journal } from "./Journal";
+import j from "./Journal.module.css";
 import {
   fresh,
   importFile,
@@ -13,6 +24,8 @@ import { downloadBlob } from "./download";
 import s from "./Panels.module.css";
 export function Gallery({
   current,
+  startPage,
+  collection,
   db,
   open,
   rename,
@@ -20,6 +33,8 @@ export function Gallery({
   close,
 }: {
   current: Painting;
+  startPage: string | null;
+  collection: Collection;
   db: Library | null;
   open: (doc: DocumentData) => void;
   rename: (name: string) => void;
@@ -27,6 +42,7 @@ export function Gallery({
   close: () => void;
 }) {
   const [all, items] = useState<Painting[]>([]);
+  const [journal, showJournal] = useState<string | null>(startPage);
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const [removing, remove] = useState("");
@@ -89,28 +105,77 @@ export function Gallery({
       wait(false);
     }
   }
+  function activate(p: Painting) {
+    void run(async () => {
+      if (p.id === current.id) close();
+      else open(await db!.read(p.id));
+    });
+  }
+  if (journal !== null && db)
+    return (
+      <>
+        {error && (
+          <p data-testid="gallery-error" role="alert">
+            {error}
+          </p>
+        )}
+        <Journal
+          all={all}
+          db={db}
+          initial={journal}
+          open={open}
+          activate={activate}
+          back={() => showJournal(null)}
+          saved={(p) => {
+            items(all.map((a) => (a.id === p.id ? p : a)));
+            const prior = all.find((a) => a.id === p.id);
+            // A newer thumbnail in Gallery does not update the pixels behind the dialog.
+            if (p.id === current.id && prior?.revision === current.revision) {
+              current.revision = p.revision;
+              if (p.journal) current.journal = p.journal;
+            }
+          }}
+        />
+      </>
+    );
   return (
     <>
       <div data-testid="gallery" className={s.galleryBar}>
+        {db && (
+          <div className={j.nav} data-testid="gallery-journal">
+            <button
+              data-testid="gallery-year"
+              disabled={busy}
+              onClick={() => showJournal("")}
+            >
+              <Palette />
+              Year in Color
+            </button>
+          </div>
+        )}
         {db ? (
           <button
             data-testid="gallery-expand"
+            aria-label="Backups"
+            title="Backups"
             aria-expanded={backups}
             onClick={() => expand(!backups)}
           >
             <Download />
-            Backups
+            <span>Backups</span>
           </button>
         ) : (
           <small>Browser storage unavailable</small>
         )}
         <button
           data-testid="gallery-import-project"
+          aria-label="Import project"
+          title="Import project"
           disabled={busy}
           onClick={() => file.current?.click()}
         >
           <FileUp />
-          Import project
+          <span>Import project</span>
         </button>
         <input
           data-testid="gallery-project-file"
@@ -128,13 +193,18 @@ export function Gallery({
       </div>
       {db && backups && (
         <div className={s.backups}>
+          <p id="backup-privacy" data-testid="backup-privacy">
+            Gallery backups include private notes and recorded strokes for every
+            painting. Share PNG or JPEG images to show finished work only.
+          </p>
           <div className={s.groups}>
             <button
               data-testid="gallery-backup"
+              aria-describedby="backup-privacy"
               disabled={busy}
               onClick={() =>
                 run(async () => {
-                  const { data } = await archive(db);
+                  const { data } = await archive(db, collection);
                   downloadBlob(
                     data,
                     "ZenPaint-" +
@@ -194,21 +264,20 @@ export function Gallery({
           {busy && <small>Working on your library…</small>}
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p data-testid="gallery-error" role="alert">
+          {error}
+        </p>
+      )}
       <div className={s.gallery}>
         {all.map((p) => (
-          <article key={p.id}>
+          <article key={p.id} data-testid="gallery-item">
             <button
               data-testid="gallery-open"
               className={s.art}
               aria-label={"Open " + p.name}
               disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  if (p.id === current.id) close();
-                  else open(await db!.read(p.id));
-                })
-              }
+              onClick={() => activate(p)}
             >
               <img src={p.thumb} alt="" />
               <strong>
@@ -219,7 +288,10 @@ export function Gallery({
             {removing === p.id ? (
               <div className={s.actions}>
                 Delete?
-                <button data-testid="gallery-cancel-delete" onClick={() => remove("")}>
+                <button
+                  data-testid="gallery-cancel-delete"
+                  onClick={() => remove("")}
+                >
                   Cancel
                 </button>
                 <button
@@ -227,7 +299,7 @@ export function Gallery({
                   disabled={busy}
                   onClick={() =>
                     run(async () => {
-                      await db!.remove(p.id);
+                      await db!.remove(p.id, p.revision);
                       items(await db!.list());
                       remove("");
                     })
@@ -267,6 +339,14 @@ export function Gallery({
                 <small>
                   {p.width} × {p.height}
                 </small>
+                <button
+                  aria-label={"Details for " + p.name}
+                  data-testid="gallery-details"
+                  disabled={busy}
+                  onClick={() => showJournal(p.id)}
+                >
+                  <NotebookPen />
+                </button>
                 {p.id === current.id ? (
                   <button
                     data-testid="gallery-edit"
@@ -298,6 +378,7 @@ export function Gallery({
                         ...doc,
                         info: {
                           ...p,
+                          ...(doc.recording ? { recorded: true } : {}),
                           ...fresh(
                             p.width,
                             p.height,
