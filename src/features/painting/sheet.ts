@@ -147,7 +147,7 @@ export class Sheet {
         };
       });
   }
-  end() {
+  end(keepHistory = true) {
     if (this.smooth) {
       const { target } = this.smooth;
       this.smooth = null;
@@ -165,14 +165,14 @@ export class Sheet {
           data.subarray(row * w, (row + 1) * w),
           (row + y) * this.pixels.width + x,
         );
-      return this.commit(x, y, w, h, true);
+      return this.commit(x, y, w, h, keepHistory, true);
     }
     if (!this.brush) return;
     this.brush.finish();
     const { left, top, right, bottom } = this.brush;
     this.brush = null;
     if (right > left && bottom > top)
-      return this.commit(left, top, right - left, bottom - top);
+      return this.commit(left, top, right - left, bottom - top, keepHistory);
   }
   // Save only the changed rectangle. Swap its contents in place for redo.
   private commit(
@@ -180,10 +180,18 @@ export class Sheet {
     top: number,
     width: number,
     height: number,
+    keepHistory: boolean,
     path = false,
   ) {
-    const data = new Uint32Array(width * height);
-    const wet = new Float32Array(width * height);
+    const patch = keepHistory
+      ? {
+          left,
+          top,
+          width,
+          data: new Uint32Array(width * height),
+          wet: new Float32Array(width * height),
+        }
+      : null;
     let changed = false;
     for (let y = 0; y < height; y++) {
       const start = (top + y) * this.pixels.width + left;
@@ -193,15 +201,17 @@ export class Sheet {
           changed = true;
           if (path) this.wet[j] = 0;
         } else this.wet[j] = this.previousWet[j]!;
-        wet[y * width + x] = this.previousWet[j]!;
+        if (patch) {
+          patch.wet[y * width + x] = this.previousWet[j]!;
+          patch.data[y * width + x] = this.previous[j]!;
+        }
         this.previousWet[j] = this.wet[j]!;
-        data[y * width + x] = this.previous[j]!;
         this.previous[j] = this.buffer[j]!;
       }
     }
-    if (changed) {
+    if (changed && patch) {
       this.redo = [];
-      this.undo.push({ left, top, width, data, wet });
+      this.undo.push(patch);
       const cost = (patch: Patch) =>
         patch.data.byteLength + patch.wet.byteLength;
       let bytes = this.undo.reduce((sum, p) => sum + cost(p), 0);

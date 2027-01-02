@@ -22,6 +22,28 @@ function raster(p: Painting, pixels: ImageData) {
   canvas.getContext("2d", { alpha: false })!.putImageData(pixels, 0, 0);
   return canvas;
 }
+class PaintingBackupError extends Error {}
+export function backupMessage(error: unknown, fallback: string) {
+  return error instanceof PaintingBackupError ? error.message : fallback;
+}
+async function archivePainting(db: Library, p: Painting) {
+  try {
+    const { info, pixels, recording } = await db.read(p.id);
+    const canvas = raster(info, pixels as ImageData);
+    try {
+      return await exportFile(canvas, info, "zenpaint", recording);
+    } finally {
+      canvas.width = 0;
+    }
+  } catch (cause) {
+    throw new PaintingBackupError(
+      "Couldn’t back up “" +
+        p.name +
+        "”. Previous backups are unchanged. Export other paintings individually or try again.",
+      { cause },
+    );
+  }
+}
 // Encode one painting at a time. Never hold a gallery of decoded canvases.
 export async function archive(db: Library, brushes?: Collection) {
   const list = await db.list();
@@ -33,10 +55,7 @@ export async function archive(db: Library, brushes?: Collection) {
   };
   const parts: Blob[] = [];
   for (const p of list) {
-    const { info, pixels, recording } = await db.read(p.id);
-    const canvas = raster(info, pixels as ImageData);
-    const blob = await exportFile(canvas, info, "zenpaint", recording);
-    canvas.width = 0;
+    const blob = await archivePainting(db, p);
     index.entries.push({ size: blob.size, digest: await checksum(blob) });
     parts.push(blob);
   }

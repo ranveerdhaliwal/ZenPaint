@@ -39,6 +39,7 @@ import {
   fresh,
   type Format,
   type DocumentData,
+  type Painting,
   type Library,
 } from "./library";
 import { NewSheet, Panel, ExportPanel } from "./Panels";
@@ -83,7 +84,40 @@ async function startup(): Promise<Session> {
     return { db, doc: example(), failedLoad: true };
   }
 }
+function useBrushShelf() {
+  const [initialCollection] = useState<Collection | null>(() => {
+    try {
+      return readCollection();
+    } catch {
+      return null;
+    }
+  });
+  const [collection, setCollection] = useState<Collection>(
+    initialCollection ?? { stars: [], custom: [] },
+  );
+  const [warning, warn] = useState(
+    initialCollection
+      ? ""
+      : "Saved brushes could not be read. Using a temporary palette.",
+  );
+  function update(c: Collection) {
+    setCollection(c);
+    if (!initialCollection) {
+      warn(
+        "Brush changes are temporary. Check browser storage and reopen the studio.",
+      );
+      return;
+    }
+    void saveBrushes(c, collection).catch(() => {
+      warn(
+        "Brush changes are temporary. Export your gallery before reopening to check for changes in another tab.",
+      );
+    });
+  }
+  return { collection, update, warning, warn, available: !!initialCollection };
+}
 export function Studio() {
+  const shelf = useBrushShelf();
   const [session, set] = useState<Session>();
   useEffect(() => {
     let active = true;
@@ -103,6 +137,7 @@ export function Studio() {
     return <main data-testid="studio" className={s.studio} aria-busy="true" />;
   return (
     <Workspace
+      shelf={shelf}
       key={session.generation ?? 0}
       {...session}
       open={(doc) =>
@@ -113,6 +148,7 @@ export function Studio() {
 }
 
 function Workspace({
+  shelf,
   db,
   doc,
   failedLoad,
@@ -122,6 +158,7 @@ function Workspace({
   doc: DocumentData;
   failedLoad?: boolean;
   open: (doc: DocumentData) => void;
+  shelf: ReturnType<typeof useBrushShelf>;
 }) {
   const { info } = doc,
     { width, height } = info;
@@ -146,59 +183,48 @@ function Workspace({
   const [mode, panel] = useState<Mode>(null);
   const [page, visit] = useState<string | null>(null);
   const [status, state] = useState<"saving" | "saved" | "error">("saving");
-  const [initialCollection] = useState<Collection | null>(() => {
-    try {
-      return readCollection();
-    } catch {
-      return null;
-    }
-  });
-  const [collection, setCollection] = useState<Collection>(
-    initialCollection ?? { stars: [], custom: [] },
-  );
-  const [warning, warn] = useState(
-    initialCollection
-      ? ""
-      : "Saved brushes could not be read. Using a temporary palette.",
-  );
+  const { collection, update, warning, warn, available } = shelf;
   const [daily, setDaily] = useState(info.daily);
   const { step = 0, guided = false, reference = true } = daily ?? {};
   const study = studies.find((s) => s.id === info.daily?.id);
-  function update(c: Collection) {
-    setCollection(c);
-    if (!initialCollection) {
-      warn(
-        "Brush changes are temporary. Check browser storage and reopen the studio.",
-      );
-      return;
-    }
-    void saveBrushes(c, collection).catch(() => {
-      warn(
-        "Brush changes are temporary. Export your gallery before reopening to check for changes in another tab.",
-      );
-    });
-  }
-  useDailyBackup(failedLoad || !initialCollection ? null : db, doc, warn);
+  useDailyBackup(failedLoad || !available ? null : db, doc, warn);
   function saveSettings() {
     persist({ x: 0, y: 0, w: 0, h: 0 });
   }
   const serial = useRef(0);
   const failed = useRef(!!failedLoad);
+  const copying = useRef<Painting | null>(null);
   function persist(region?: Region) {
     if (!db || failed.current) {
       state("error");
       return;
     }
     const token = ++serial.current;
+    const target = copying.current ?? info;
     state("saving");
     function failure() {
+      if (target !== (copying.current ?? info)) return;
+      copying.current = null;
       failed.current = true;
       state("error");
     }
     try {
       info.tool = latest.current;
-      db.save(info, canvas.current!, region, false, recorder.recording).then(
+      if (target !== info) {
+        target.tool = info.tool;
+        if (info.daily) target.daily = info.daily;
+        target.journal = {
+          ...info.journal,
+          origin: target.id,
+          colors: info.journal?.colors ?? [],
+        };
+      }
+      db.save(target, canvas.current!, region, false, recorder.recording).then(
         () => {
+          if (token === serial.current && copying.current === target) {
+            Object.assign(info, target);
+            copying.current = null;
+          }
           if (token === serial.current && !failed.current) state("saved");
         },
         failure,
@@ -237,7 +263,10 @@ function Workspace({
   function change(values: Partial<Tool>) {
     setTool((old) => ({ ...old, ...values }));
   }
+  const navigation = useRef(0);
+  const request = navigation.current;
   function close() {
+    navigation.current++;
     const dialog = root.current?.querySelector("dialog[open]");
     if (!dialog || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       panel(null);
@@ -290,17 +319,30 @@ function Workspace({
     )
       saveSettings();
   }, [tool]);
+  const originalJournal = useRef(info.journal);
   function saveMarks(region: Region) {
     const sheet = current.current!;
-    const colors = !recorder.recording?.lines.length
-      ? []
-      : pigments(sheet.pixels, sheet.paper);
-    info.journal = painted(
-      info,
-      colors,
-      drawing.current.medium,
-      started.current,
-    );
+    const original = originalJournal.current;
+    if (!recorder.recording?.lines.length && original) {
+      // A legacy image can already have a journal before its first recorded stroke.
+      const entry = {
+        ...info.journal,
+        origin: original.origin,
+        colors: original.colors,
+      };
+      if (original.featured) entry.featured = original.featured;
+      else delete entry.featured;
+      info.journal = entry;
+    } else {
+      info.journal = painted(
+        info,
+        recorder.recording?.lines.length
+          ? pigments(sheet.pixels, sheet.paper)
+          : [],
+        drawing.current.medium,
+        started.current,
+      );
+    }
     persist(region);
   }
   function finish() {
@@ -390,6 +432,8 @@ function Workspace({
       pointer.current = e.pointerId;
       started.current = localDay();
       drawing.current = tool;
+      if (!recorder.recording?.lines.length)
+        originalJournal.current = info.journal;
       recorder.start(tool, scale, current.current!.nextSeed);
       node.setPointerCapture(e.pointerId);
     }
@@ -411,7 +455,8 @@ function Workspace({
     panel(next);
   }
   function leave(next: DocumentData) {
-    if (status === "saving") return;
+    if (!root.current || request !== navigation.current || status === "saving")
+      return;
     if (
       status === "error" &&
       !window.confirm(
@@ -419,6 +464,7 @@ function Workspace({
       )
     )
       return;
+    navigation.current++;
     open(next);
   }
   async function download(format: Format) {
@@ -513,6 +559,7 @@ function Workspace({
             }}
           >
             <canvas
+              data-testid="painting-canvas"
               ref={canvas}
               aria-label={material.name + " painting"}
               width={width}
@@ -681,14 +728,7 @@ function Workspace({
                   tool,
                   info.dark,
                 );
-                Object.assign(info, {
-                  ...copy,
-                  journal: {
-                    ...info.journal,
-                    origin: copy.id,
-                    colors: info.journal?.colors ?? [],
-                  },
-                });
+                copying.current = { ...info, ...copy };
                 failed.current = false;
                 persist();
               }}

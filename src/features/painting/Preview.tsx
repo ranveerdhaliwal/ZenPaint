@@ -86,6 +86,7 @@ export function Preview({ tool }: { tool: Tool }) {
   return (
     <div data-testid="preview" className={s.preview}>
       <canvas
+        data-testid="brush-preview-canvas"
         ref={ref}
         width={408}
         height={162}

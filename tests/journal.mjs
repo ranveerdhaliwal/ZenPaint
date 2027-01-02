@@ -33,6 +33,24 @@ try {
     await id("journal").waitFor();
   };
   const shot = async (name) => {
+    assert.deepEqual(
+      await p
+        .locator("button,input,select,textarea,canvas,progress,[role=alert]")
+        .evaluateAll((els) =>
+          els
+            .filter((el) => !el.dataset.testid)
+            .map((el) => el.outerHTML.slice(0, 90)),
+        ),
+      [],
+    );
+    await p.waitForFunction(() =>
+      [...document.querySelectorAll('[data-testid="journal-mark"]')].every(
+        (c) => {
+          const { top, bottom } = c.getBoundingClientRect();
+          return bottom <= 0 || top >= window.innerHeight || c.width > 1;
+        },
+      ),
+    );
     await p.screenshot({ path: "test-results/" + name + ".png" });
   };
   const draw = async (i) => {
@@ -82,23 +100,81 @@ try {
   await id("painting-note").waitFor();
   await id("panel-close").click();
   await ready();
+  function inspectProject(data) {
+    const end = data.indexOf(10);
+    const header = JSON.parse(data.subarray(0, end).toString());
+    assert.equal(header.version, 2);
+    assert.equal(header.journal.note, "An afternoon by the sea");
+    assert.equal(header.journal.collection, "Coast");
+    const after = end + 1 + header.pngSize;
+    const lines = data
+      .subarray(after + (typeof header.base === "number" ? header.base : 0))
+      .toString()
+      .trim()
+      .split("\n");
+    assert.equal(lines.length, 2);
+    for (const line of lines) assert.ok(JSON.parse(line).points.length > 1);
+    return data.subarray(end + 1, after);
+  }
+  let png;
   for (const format of ["ZenPaint project", "PNG", "JPEG"]) {
     await click("Export");
     assert.match(
       await id("project-privacy").innerText(),
-      /private notes.*strokes/i,
+      /private notes.*strokes.*starting image/is,
+    );
+    assert.equal(
+      await p
+        .getByRole("button", { name: "Export ZenPaint project" })
+        .getAttribute("aria-describedby"),
+      "project-privacy",
     );
     const [file] = await Promise.all([
       p.waitForEvent("download"),
       click("Export " + format),
     ]);
     const data = await readFile(await file.path());
+    if (format === "ZenPaint project") png = inspectProject(data);
+    if (format === "PNG") assert.ok(png.equals(data));
+    if (format === "JPEG") assert.equal(data.readUInt16BE(0), 0xffd8);
     assert.equal(
       data.includes("An afternoon by the sea"),
       format === "ZenPaint project",
     );
     await ready();
   }
+  await click("Gallery");
+  await id("gallery-expand").click();
+  assert.equal(
+    await id("gallery-backup").getAttribute("aria-describedby"),
+    "backup-privacy",
+  );
+  assert.match(
+    await id("backup-privacy").innerText(),
+    /private notes.*strokes.*starting images.*hidden/is,
+  );
+  const [backup] = await Promise.all([
+    p.waitForEvent("download"),
+    id("gallery-backup").click(),
+  ]);
+  const archive = await readFile(await backup.path());
+  let offset = 68 + archive.readUInt32BE(0);
+  const index = JSON.parse(archive.subarray(68, offset).toString());
+  assert.equal(index.format, "zenpaint-gallery-1");
+  assert.equal(index.entries.length, 2);
+  const entries = index.entries.map(({ size }) => {
+    const blob = archive.subarray(offset, offset + size);
+    offset += size;
+    return blob;
+  });
+  assert.equal(offset, archive.length);
+  const privateEntries = entries.filter((data) =>
+    data.includes("An afternoon by the sea"),
+  );
+  assert.equal(privateEntries.length, 1);
+  assert.ok(inspectProject(privateEntries[0]).equals(png));
+  await id("panel-close").click();
+  await ready();
   await journal();
   await id("journal-entry").click();
   await id("painting-note").waitFor();
@@ -111,11 +187,22 @@ try {
   await id("journal-entry").nth(1).waitFor();
   await shot("year");
   async function video(action) {
+    if (action === "Timelapse") {
+      assert.equal(
+        await id("player-save").getAttribute("aria-describedby"),
+        "timelapse-privacy",
+      );
+      assert.match(
+        await id("timelapse-privacy").innerText(),
+        /starting image.*painted over/i,
+      );
+    }
     const [download] = await Promise.all([
       p.waitForEvent("download", { timeout: 15000 }),
       id("player-save").click(),
     ]);
     const clip = await readFile(await download.path());
+    assert.ok(!clip.includes("An afternoon by the sea"));
     assert.ok(clip.byteLength > 1000);
     const result = await p.evaluate(
       async ([base64, type]) => {
@@ -236,6 +323,7 @@ try {
     id("signed-download").click(),
   ]);
   const stamp = await readFile(await signed.path());
+  assert.ok(!stamp.includes("An afternoon by the sea"));
   assert.equal(stamp.readUInt32BE(16), 520);
   assert.equal(stamp.readUInt32BE(20), 370);
   await id("keepsake-back").click();
@@ -278,6 +366,7 @@ try {
   ]);
   console.log("Wallpaper export ms", Date.now() - start);
   const file = await readFile(await wallpaper.path());
+  assert.ok(!file.includes("An afternoon by the sea"));
   assert.equal(file.readUInt32BE(16), 1440);
   assert.equal(file.readUInt32BE(20), 3200);
   assert.deepEqual(errors, []);

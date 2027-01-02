@@ -99,6 +99,12 @@ export function Player({
           Playback failed. Reopen the gallery or try a smaller collection.
         </p>
       )}
+      {mode === "Replay" && videoType && (
+        <small data-testid="timelapse-privacy" id="timelapse-privacy">
+          Timelapses show the starting image and marks you painted over. Share a
+          PNG or JPEG for the final image only.
+        </small>
+      )}
       <div className={s.row}>
         {playing && !save && (
           <button
@@ -149,6 +155,9 @@ export function Player({
           (videoType ? (
             <button
               data-testid="player-save"
+              aria-describedby={
+                mode === "Replay" ? "timelapse-privacy" : undefined
+              }
               disabled={save}
               onClick={() => start({ ...run, id: run.id + 1, save: true })}
             >
@@ -156,7 +165,9 @@ export function Player({
               {mode === "Replay" ? "Save timelapse" : "Save recap"}
             </button>
           ) : (
-            <small>Video export is unavailable in this browser.</small>
+            <small data-testid="video-unavailable">
+              Video export is unavailable in this browser.
+            </small>
           ))}
       </div>
     </div>

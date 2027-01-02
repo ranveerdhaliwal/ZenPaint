@@ -6,6 +6,18 @@ import { surface } from "./keepsakes";
 import { fresh, exportFile, importFile, openLibrary } from "./library";
 import { archive, restore } from "./backup";
 
+it("can finish replay strokes without retaining undo buffers", () => {
+  const canvas = surface(240, 180);
+  const sheet = new Sheet(canvas, false, 240, 180);
+  sheet.show();
+  const before = canvas.toDataURL();
+  sheet.start({ x: 41, y: 63, t: 5, pressure: 0.8 }, initialTool("oil"), 1);
+  sheet.move({ x: 170, y: 104, t: 19, pressure: 0.5 });
+  expect(sheet.end(false)).toBeDefined();
+  expect(sheet.state.undo).toBe(false);
+  expect(canvas.toDataURL() !== before).toBe(true);
+});
+
 it("keeps the exact original behind new marks on legacy raster paintings", async () => {
   const c = surface(128, 72);
   const ctx = c.getContext("2d", { alpha: false, willReadFrequently: true })!;
@@ -23,6 +35,14 @@ it("keeps the exact original behind new marks on legacy raster paintings", async
   const info = fresh(128, 72, "Legacy", tool, false);
   const file = await exportFile(c, info, "zenpaint", rec.recording);
   const loaded = await importFile(file);
+  const broken = new Uint8Array(await file.arrayBuffer());
+  const end = broken.indexOf(10);
+  const { pngSize, base } = JSON.parse(
+    new TextDecoder().decode(broken.subarray(0, end)),
+  );
+  const offset = end + 1 + pngSize;
+  broken.fill(0, offset + 24, offset + base);
+  await expect(importFile(new Blob([broken]))).rejects.toThrow();
   const screen = surface(1, 1);
   await replay(
     screen,

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Heart } from "lucide-react";
 import { isoDay, pigments, type Entry } from "./journal";
 import type { Painting, Library } from "./library";
@@ -41,9 +41,18 @@ export function Details({
   saved: (painting: Painting) => void;
   done: () => void;
 }) {
-  const [draft, set] = useState<Entry>(
-    p.journal ?? { origin: p.id, colors: [] },
-  );
+  const original = p.journal ?? { origin: p.id, colors: [] };
+  const [draft, set] = useState<Entry>(original);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(original);
+  useEffect(() => {
+    if (!dirty) return;
+    function protect(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, [dirty]);
   const [error, fail] = useState(""),
     [busy, wait] = useState(false);
   async function save() {
@@ -72,6 +81,9 @@ export function Details({
   return (
     <form
       data-testid="painting-details"
+      aria-busy={busy}
+      inert={busy}
+      data-unsaved={dirty || undefined}
       className={s.details}
       onSubmit={(e) => {
         e.preventDefault();

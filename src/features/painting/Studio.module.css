@@ -90,6 +90,7 @@
   box-shadow: 0 0 0 1px #ffffffc2;
 }
 .studio footer {
+  order: 1;
   margin-bottom: clamp(22px, 4vh, 60px);
 }
 .dock {
@@ -222,13 +223,6 @@
 }
 .focus .expand {
   background: #262629ed;
-}
-.problem {
-  position: absolute;
-  bottom: 115px;
-  background: white;
-  color: #772b20;
-  padding: 10px;
 }
 @media (max-width: 1010px) {
   .file button span {
@@ -373,17 +367,30 @@
 }
 .problem {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
   flex-wrap: wrap;
   padding: 12px;
+  margin-bottom: 8px;
+  background: #352b28;
+  color: #ffdfcd;
+  border: 1px solid #745044;
+  font-size: 14px;
   border-radius: 12px;
   max-width: 92%;
   box-shadow: 0 4px 18px #40271823;
 }
 .problem button {
-  padding: 6px;
-  background: #eee6de;
+  padding: 8px 12px;
+  min-height: 36px;
+  background: #5b4037;
+}
+@media (max-height: 530px) {
+  .problem {
+    padding: 4px 8px;
+    margin-bottom: 4px;
+    font-size: 13px;
+  }
 }
 
 .workspace {

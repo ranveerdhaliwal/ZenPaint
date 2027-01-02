@@ -24,6 +24,15 @@ export function Panel({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  function requestClose() {
+    if (ref.current?.querySelector('form[aria-busy="true"]')) return;
+    if (
+      ref.current?.querySelector("form[data-unsaved]") &&
+      !window.confirm("Discard unsaved changes?")
+    )
+      return;
+    close();
+  }
   useEffect(() => {
     const node = ref.current!;
     node.showModal();
@@ -37,7 +46,7 @@ export function Panel({
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        requestClose();
       }}
       onClick={(e) => {
         if (e.target === ref.current) {
@@ -48,7 +57,7 @@ export function Panel({
             e.clientY < box.top ||
             e.clientY > box.bottom
           )
-            close();
+            requestClose();
         }
       }}
     >
@@ -64,7 +73,11 @@ export function Panel({
             </button>
           )}
           <h2>{title}</h2>
-          <button data-testid="panel-close" aria-label="Close" onClick={close}>
+          <button
+            data-testid="panel-close"
+            aria-label="Close"
+            onClick={requestClose}
+          >
             <X />
           </button>
         </div>
@@ -173,7 +186,7 @@ export function NewSheet({
         </label>
       </div>
       {!size && (
-        <p role="alert">
+        <p role="alert" data-testid="new-sheet-error">
           Use whole numbers from 1 to 4096, up to 8,388,608 pixels total.
         </p>
       )}
@@ -221,8 +234,9 @@ export function ExportPanel({
         {info.name} · {info.width} × {info.height} px
       </p>
       <p id="project-privacy" data-testid="project-privacy">
-        Projects include private notes and recorded strokes, even marks you
-        painted over. Share a PNG or JPEG for the finished image only.
+        Projects include private notes, recorded strokes and the starting image,
+        even marks you painted over. Share a PNG or JPEG for the finished image
+        only.
       </p>
       {options.map(([format, label, description]) => (
         <button
@@ -252,7 +266,11 @@ export function ExportPanel({
           <Download />
         </button>
       ))}
-      {error && <p role="alert">Export failed. Try another format.</p>}
+      {error && (
+        <p role="alert" data-testid="export-error">
+          Export failed. Try another format.
+        </p>
+      )}
     </div>
   );
 }

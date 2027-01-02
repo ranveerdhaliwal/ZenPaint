@@ -1,4 +1,4 @@
-import { archive, dailyBackup, restore } from "./backup";
+import { archive, backupMessage, dailyBackup, restore } from "./backup";
 import type { Collection } from "./presets";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -42,6 +42,11 @@ export function Gallery({
   close: () => void;
 }) {
   const [all, items] = useState<Painting[]>([]);
+  const [skipped, setSkipped] = useState(0);
+  function listed(result: Awaited<ReturnType<Library["listing"]>>) {
+    items(result.paintings);
+    setSkipped(result.skipped);
+  }
   const [journal, showJournal] = useState<string | null>(startPage);
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
@@ -60,9 +65,14 @@ export function Gallery({
     refresh()
       .then(() => dailyBackup(db))
       .then(refresh)
-      .catch(() => {
+      .catch((error) => {
         if (active)
-          fail("Couldn’t update daily backups. Export a copy to your device.");
+          fail(
+            backupMessage(
+              error,
+              "Couldn’t update daily backups. Export a copy to your device.",
+            ),
+          );
       });
     return () => {
       active = false;
@@ -81,15 +91,15 @@ export function Gallery({
         db,
         typeof source === "number" ? await db.snapshot(source) : source,
       );
-      items(await db.list());
       merge(collection);
+      listed(await db.listing());
       expand(false);
     });
   }
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    db?.list()
-      .then(items)
+    db?.listing()
+      .then(listed)
       .catch(() => fail("Couldn’t load the gallery."));
   }, [db]);
   async function run(work: () => Promise<void>) {
@@ -97,9 +107,12 @@ export function Gallery({
     fail("");
     try {
       await work();
-    } catch {
+    } catch (error) {
       fail(
-        "Couldn’t complete that action. Check your file and available storage.",
+        backupMessage(
+          error,
+          "Couldn’t complete that action. Check your file and available storage.",
+        ),
       );
     } finally {
       wait(false);
@@ -194,14 +207,16 @@ export function Gallery({
       {db && backups && (
         <div className={s.backups}>
           <p id="backup-privacy" data-testid="backup-privacy">
-            Gallery backups include private notes and recorded strokes for every
-            painting. Share PNG or JPEG images to show finished work only.
+            Gallery backups include private notes, recorded strokes and starting
+            images, even for paintings hidden from the journal. They also
+            include brushes and favorites. Share PNG or JPEG images to show
+            finished work only.
           </p>
           <div className={s.groups}>
             <button
               data-testid="gallery-backup"
               aria-describedby="backup-privacy"
-              disabled={busy}
+              disabled={busy || skipped > 0}
               onClick={() =>
                 run(async () => {
                   const { data } = await archive(db, collection);
@@ -261,12 +276,22 @@ export function Gallery({
               </button>
             ))}
           </div>
-          {busy && <small>Working on your library…</small>}
+          {busy && (
+            <small data-testid="gallery-progress">
+              Working on your library…
+            </small>
+          )}
         </div>
       )}
       {error && (
         <p data-testid="gallery-error" role="alert">
           {error}
+        </p>
+      )}
+      {skipped > 0 && (
+        <p role="alert" data-testid="gallery-incomplete">
+          Some paintings couldn’t be read. Their originals are unchanged. Export
+          readable paintings individually or restore a backup.
         </p>
       )}
       <div className={s.gallery}>
@@ -300,7 +325,7 @@ export function Gallery({
                   onClick={() =>
                     run(async () => {
                       await db!.remove(p.id, p.revision);
-                      items(await db!.list());
+                      listed(await db!.listing());
                       remove("");
                     })
                   }
@@ -374,17 +399,17 @@ export function Gallery({
                   onClick={() =>
                     run(async () => {
                       const doc = await db!.read(p.id);
+                      const source = doc.info;
                       open({
                         ...doc,
                         info: {
-                          ...p,
-                          ...(doc.recording ? { recorded: true } : {}),
+                          ...source,
                           ...fresh(
-                            p.width,
-                            p.height,
-                            p.name.slice(0, 74) + " copy",
-                            p.tool,
-                            p.dark,
+                            source.width,
+                            source.height,
+                            source.name.slice(0, 74) + " copy",
+                            source.tool,
+                            source.dark,
                           ),
                         },
                       });

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { dailyBackup } from "./backup";
+import { backupMessage, dailyBackup } from "./backup";
 import type { Library, DocumentData } from "./library";
 
 export function useDailyBackup(
@@ -12,9 +12,14 @@ export function useDailyBackup(
     let active = true;
     const backup = () => {
       if (!document.hidden)
-        dailyBackup(db).catch(() => {
+        dailyBackup(db).catch((error) => {
           if (active)
-            warn("Daily backup failed. Export your gallery to keep a copy.");
+            warn(
+              backupMessage(
+                error,
+                "Daily backup failed. Export your gallery to keep a copy.",
+              ),
+            );
         });
     };
     // Allow time for the first marks before snapshotting a brand-new canvas.

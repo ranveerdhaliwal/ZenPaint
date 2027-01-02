@@ -96,10 +96,15 @@ export async function pack(width: number, height: number, log?: Recording) {
     c.width = 0;
   }
   const base = start instanceof Blob ? start.size : start;
-  return {
-    parts: [...(start instanceof Blob ? [start] : []), ...log.lines],
-    meta: { base },
-  };
+  const data = new Blob([
+    ...(start instanceof Blob ? [start] : []),
+    ...log.lines,
+  ]);
+  if (data.size > maxProject) throw Error("Project too large");
+  // Check the exact bytes a future import will see, including stroke separators.
+  // Keep this work off the pointer and autosave paths.
+  await readRecording(data, base, width, height);
+  return { parts: [data], meta: { base } };
 }
 export function parseLine(line: string): Trace {
   const t: Trace = JSON.parse(line);
@@ -123,12 +128,13 @@ export function parseLine(line: string): Trace {
     throw Error("Invalid recorded stroke");
   return t;
 }
-export async function unpack(
+async function readRecording(
   data: Blob,
   base: unknown,
   w: number,
   h: number,
-): Promise<Recording> {
+  onLine?: (line: string) => void,
+): Promise<Recording["base"]> {
   let initial: Recording["base"];
   if (base === "example" || base === "paper") initial = base;
   else {
@@ -147,17 +153,33 @@ export async function unpack(
       header.getUint32(20) !== h
     )
       throw Error();
+    // A valid header can still hide a truncated or unreadable starting image.
+    const image = await createImageBitmap(initial);
+    image.close();
     data = data.slice(base);
   }
   const text = await data.text();
   if (!text.endsWith("\n")) throw Error("Incomplete recording");
-  const lines = text
-    .slice(0, -1)
-    .split("\n")
-    .map((line) => {
-      parseLine(line);
-      return new Blob([line, "\n"]);
-    });
+  let offset = 0;
+  while (offset < text.length) {
+    const end = text.indexOf("\n", offset);
+    const line = text.slice(offset, end);
+    parseLine(line);
+    onLine?.(line);
+    offset = end + 1;
+  }
+  return initial;
+}
+export async function unpack(
+  data: Blob,
+  base: unknown,
+  w: number,
+  h: number,
+): Promise<Recording> {
+  const lines: Blob[] = [];
+  const initial = await readRecording(data, base, w, h, (line) =>
+    lines.push(new Blob([line, "\n"])),
+  );
   return { base: initial, lines };
 }
 
@@ -207,7 +229,7 @@ export async function replay(
         await frame((i + j / t.points.length) / count);
       }
     }
-    sheet.end();
+    sheet.end(false);
     await frame((i + 1) / count);
   }
 }

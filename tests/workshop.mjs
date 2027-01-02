@@ -114,6 +114,7 @@ try {
   await pad.tap();
   assert.ok((await pad.evaluate((c) => c.toDataURL())) !== original);
   await click("Reset preview");
+  assert.equal(await p.getByTestId("brush-preview-canvas").count(), 1);
   for (const [width, height] of [
     [1160, 780],
     [820, 1180],

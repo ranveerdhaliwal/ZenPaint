@@ -96,16 +96,100 @@ export async function openLibrary(name = "zenpaint") {
   return new Library(db);
 }
 
+function validDaily(daily: Painting["daily"]) {
+  return (
+    daily === undefined ||
+    (!!daily &&
+      Number.isSafeInteger(daily.id) &&
+      Number.isInteger(daily.step) &&
+      daily.step >= 0 &&
+      daily.step <= 3 &&
+      typeof daily.guided === "boolean" &&
+      (daily.reference === undefined || typeof daily.reference === "boolean") &&
+      (daily.day === undefined || Number.isSafeInteger(daily.day)))
+  );
+}
+function validPainting(info: Painting) {
+  return (
+    !!info &&
+    typeof info.id === "string" &&
+    !!info.id &&
+    typeof info.name === "string" &&
+    typeof info.dark === "boolean" &&
+    sizeOK(info.width, info.height) &&
+    validTool(info.tool) &&
+    Number.isFinite(info.updated) &&
+    typeof info.revision === "string" &&
+    !!info.revision &&
+    typeof info.thumb === "string" &&
+    /^data:image\/(jpeg|png);base64,/.test(info.thumb) &&
+    (info.journal === undefined || validEntry(info.journal)) &&
+    (info.recorded === undefined || typeof info.recorded === "boolean") &&
+    validDaily(info.daily)
+  );
+}
+function validRecording(info: Painting, recording?: Recording) {
+  if (!recording) return !info.recorded;
+  const { lines, base } = recording;
+  if (
+    !info.recorded ||
+    !Array.isArray(lines) ||
+    !lines.length ||
+    !lines.every((line) => line instanceof Blob && line.size > 0)
+  )
+    return false;
+  if (base === "paper" || base === "example") return true;
+  if (!(base instanceof Blob)) return false;
+  return base.type === "application/x-rgba"
+    ? base.size === info.width * info.height * 4
+    : base.type === "image/png" && base.size >= 24;
+}
+type Snapshot = { day: number; count: number };
+function validSnapshots(days: Snapshot[]) {
+  return (
+    Array.isArray(days) &&
+    days.length <= 2 &&
+    days.every(
+      (entry, i) =>
+        entry &&
+        Number.isSafeInteger(entry.day) &&
+        Number.isSafeInteger(entry.count) &&
+        entry.count > 0 &&
+        (i === 0 || days[i - 1]!.day > entry.day),
+    )
+  );
+}
+function thumbnail(canvas: HTMLCanvasElement, width: number, height: number) {
+  const preview = document.createElement("canvas");
+  const factor = Math.min(1, 352 / Math.max(width, height));
+  preview.width = Math.max(1, Math.round(width * factor));
+  preview.height = Math.max(1, Math.round(height * factor));
+  preview
+    .getContext("2d")!
+    .drawImage(canvas, 0, 0, preview.width, preview.height);
+  const thumb = preview.toDataURL("image/jpeg", 0.86);
+  if (thumb === "data:,") throw Error("Thumbnail encoding failed");
+  return thumb;
+}
 export class Library {
+  private pending = new WeakMap<Painting, Painting>();
   constructor(private db: IDBDatabase) {}
   close() {
     this.db.close();
   }
-  async list(): Promise<Painting[]> {
+  async listing() {
     const all: Painting[] = await dbRequest(
       this.db.transaction("gallery").objectStore("gallery").getAll(),
     );
-    return all.sort((a, b) => b.updated - a.updated);
+    const paintings = all
+      .filter(validPainting)
+      .sort((a, b) => b.updated - a.updated);
+    return { paintings, skipped: all.length - paintings.length };
+  }
+  async list(): Promise<Painting[]> {
+    const { paintings, skipped } = await this.listing();
+    if (skipped) throw Error("Incomplete gallery");
+    return paintings;
   }
   async resume(): Promise<DocumentData> {
     const id = await dbRequest(
@@ -124,8 +208,9 @@ export class Library {
       ),
     ]);
     if (
-      !info ||
-      !sizeOK(info.width, info.height) ||
+      !validPainting(info) ||
+      info.id !== id ||
+      !validRecording(info, recording) ||
       keys.length !==
         Math.ceil(info.width / TILE) * Math.ceil(info.height / TILE)
     )
@@ -133,7 +218,19 @@ export class Library {
     const { width, height } = info,
       pixels = new ImageData(width, height);
     tiles.forEach((data, k) => {
-      const [, x, y] = keys[k] as [string, number, number];
+      const key = keys[k];
+      const rows = Math.ceil(height / TILE);
+      const x = Math.floor(k / rows) * TILE,
+        y = (k % rows) * TILE;
+      if (
+        !Array.isArray(key) ||
+        key.length !== 3 ||
+        key[0] !== id ||
+        key[1] !== x ||
+        key[2] !== y ||
+        !(data instanceof Uint8ClampedArray)
+      )
+        throw Error("Invalid tile");
       const w = Math.min(TILE, width - x),
         h = Math.min(TILE, height - y);
       if (data.length !== w * h * 4) throw Error("Incomplete tile");
@@ -174,14 +271,9 @@ export class Library {
     recording?: Recording,
   ) {
     const { width, height, id } = info;
-    const preview = document.createElement("canvas");
-    const factor = Math.min(1, 352 / Math.max(width, height));
-    preview.width = Math.max(1, Math.round(width * factor));
-    preview.height = Math.max(1, Math.round(height * factor));
-    preview
-      .getContext("2d")!
-      .drawImage(canvas, 0, 0, preview.width, preview.height);
-    const thumb = preview.toDataURL("image/jpeg", 0.86);
+    const prior = this.pending.get(info) ?? info;
+    const metadataOnly = !!prior.thumb && rect?.w === 0 && rect.h === 0;
+    const thumb = metadataOnly ? prior.thumb : thumbnail(canvas, width, height);
     const ctx = canvas.getContext("2d")!;
     const region = rect ?? { x: 0, y: 0, w: width, h: height };
     const tx = this.db.transaction(
@@ -192,8 +284,16 @@ export class Library {
     const check = gallery.get(id);
     // Every save has a unique successor. A pending second stroke in a
     // stale tab must never match a newer revision in a different tab.
-    const rev = info.revision,
+    const rev = prior.revision,
       next = crypto.randomUUID();
+    const stored: Painting = {
+      ...info,
+      thumb,
+      revision: next,
+      updated: Date.now(),
+    };
+    if (metadataOnly && prior.recorded !== undefined)
+      stored.recorded = prior.recorded;
     check.onsuccess = () => {
       if ((check.result?.revision ?? 0) !== rev) tx.abort();
     };
@@ -217,23 +317,31 @@ export class Library {
           tx.objectStore("tiles").put(data, [id, x, y]);
         }
       }
-      info.thumb = thumb;
-      if (recording) {
-        info.recorded = recording.lines.length > 0;
+      if (recording && !metadataOnly) {
+        stored.recorded = recording.lines.length > 0;
         const store = tx.objectStore("session");
-        if (info.recorded) store.put(recording, "replay-" + id);
+        if (stored.recorded) store.put(recording, "replay-" + id);
         else store.delete("replay-" + id);
       }
       if (!stage) {
-        gallery.put({ ...info, updated: Date.now(), revision: next });
+        gallery.put(stored);
         tx.objectStore("session").put(id, "current");
       }
-      info.revision = next;
     } catch (err) {
       tx.abort();
       throw err;
     }
-    return done(tx);
+    this.pending.set(info, stored);
+    return done(tx)
+      .then(() => {
+        info.revision = next;
+        info.thumb = thumb;
+        info.updated = stored.updated;
+        if (stored.recorded !== undefined) info.recorded = stored.recorded;
+      })
+      .finally(() => {
+        if (this.pending.get(info) === stored) this.pending.delete(info);
+      });
   }
   // Staged tiles are invisible until all restored paintings can be published together.
   publish(copies: Painting[]) {
@@ -241,10 +349,13 @@ export class Library {
     for (const p of copies) tx.objectStore("gallery").add(p);
     return done(tx);
   }
-  snapshots(): Promise<{ day: number; count: number }[]> {
-    return dbRequest(
+  async snapshots(): Promise<Snapshot[]> {
+    const days = await dbRequest(
       this.db.transaction("session").objectStore("session").get("days"),
-    ).then((days) => days ?? []);
+    );
+    if (days === undefined) return [];
+    if (!validSnapshots(days)) throw Error("Invalid backup index");
+    return days;
   }
   snapshot(day: number): Promise<Blob> {
     return dbRequest(
@@ -259,7 +370,11 @@ export class Library {
     const store = tx.objectStore("session"),
       check = store.get("days");
     check.onsuccess = () => {
-      const days: { day: number; count: number }[] = check.result ?? [];
+      const days: Snapshot[] = check.result === undefined ? [] : check.result;
+      if (!validSnapshots(days)) {
+        tx.abort();
+        return;
+      }
       if (days.some((d) => d.day >= day)) return;
       store.put(data, "day-" + day);
       for (const old of days.slice(1)) store.delete("day-" + old.day);
@@ -344,6 +459,9 @@ export async function importFile(file: Blob): Promise<DocumentData> {
   const header = new DataView(bytes.buffer, end + 1);
   if (
     (version !== 1 && version !== 2) ||
+    (version === 1 &&
+      pngSize !== undefined &&
+      pngSize !== file.size - end - 1) ||
     (version === 2 &&
       (!Number.isSafeInteger(pngSize) ||
         pngSize < 24 ||
@@ -353,15 +471,7 @@ export async function importFile(file: Blob): Promise<DocumentData> {
     typeof dark !== "boolean" ||
     !sizeOK(width, height) ||
     !validTool(tool) ||
-    (daily !== undefined &&
-      (!Number.isInteger(daily.id) ||
-        !Number.isInteger(daily.step) ||
-        daily.step < 0 ||
-        daily.step > 3 ||
-        typeof daily.guided !== "boolean" ||
-        (daily.reference !== undefined &&
-          typeof daily.reference !== "boolean") ||
-        (daily.day !== undefined && !Number.isSafeInteger(daily.day)))) ||
+    !validDaily(daily) ||
     header.getUint32(0) !== 0x89504e47 ||
     header.getUint32(16) !== width ||
     header.getUint32(20) !== height

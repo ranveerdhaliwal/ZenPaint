@@ -1,5 +1,30 @@
 # Studio verification
 
+## Replay integrity in backups · 2027-01-01
+
+Based on `bc5ed600c7a9b8e4ffd4c11f789bb21003d083c0` with the prior review changes. Node 24.15.0 and pnpm 11.2.2. Before the fix, two new tests failed because manual and daily backups accepted a truncated stroke. Independent disposable IndexedDB stores reproduced a successful 1/1 restore followed by 0/2 restores from both damaged archives.
+
+Editable exports now validate the serialized replay with the import reader, including embedded PNG decoding and stroke separators. Validation runs one painting at a time. A failed export names the affected painting and leaves both retained snapshots byte-for-byte unchanged. A same-day retry after fixture repair restored 2/2, including replay data. In 390 × 844 Chromium the previous restore action recovered 1/1 alongside the two originals. Existing damaged archives still require an intact earlier copy or individually recoverable paintings.
+
+Prettier, TypeScript, all 167 tests and production build passed. All five Chromium suites and Firefox recovery and journal passed. Both browsers verified the named error, blocked download and successful individual project export. Built JS SHA-256 `5e9fce7c78468533ac9ce586e6d0b698a7ff4991eb13f8eb6583bebe46a3b5a6`. The CSS and lockfile digests match the PR #2 review below.
+
+## Final review of PR #2 · 2027-01-01
+
+Reviewed main at `bc5ed600c7a9b8e4ffd4c11f789bb21003d083c0` and the local changes. Node 24.15.0, pnpm 11.2.2, Vitest 3.2.4, Playwright 1.61.1. Prettier, TypeScript, production build and Git whitespace checks passed. The baseline passed 156 tests. The revised tree passed 165.
+
+- All five Chromium 149.0.7827.55 suites passed against Vite in disposable contexts. The studio verified 100 brushes, including undo and redo. The workshop measured 24 px and 67 px stroke widths at two simulated pen pressures. The dock stayed balanced within 1 CSS pixel at ten viewport sizes. Storage failure alerts stayed clear of the canvas and toolbar at 320, 568, 844 and 1360 px.
+- Recovery and journal passed again in Firefox 151.0. Checks include failed saves and copies, rejected navigation, delayed gallery reads, stale tabs, temporary favorites, journal drafts and undo on older paintings. A damaged gallery record leaves readable entries available. Full backups fail on incomplete data. Restore from an intact backup to recover damaged records.
+- The download tests parsed the project and the gallery archive, checked the private marker and both recorded strokes, and compared the embedded PNG with the standalone file. The marker was absent from PNG, JPEG, signed art, comparison, wallpaper and video downloads. Videos decoded through the end. Replay can visibly reveal earlier marks. A separate Chromium check used the production bundle and verified that a hidden painting stayed out of the journal after reload, remained in the gallery backup with its note, and exported pixel-exact PNG art.
+- A disposable 1440 × 900 Chromium run used 36 synthetic strokes of 32 samples each. Backing storage reported by the DevTools protocol rose from 44 MiB to 131 MiB with history and to 71 MiB with history disabled for playback. After releasing each sheet and collecting garbage it returned to 44 MiB. This measures one process under synthetic load. Device memory and continuous input latency still need physical testing.
+
+SHA-256 values for this review
+
+| Artifact | Digest |
+|---|---|
+| pnpm-lock.yaml | `6d8a3970fb451d92b39b3c7150257ee5afdfa1b1151c7cba293542da96c66c95` |
+| Built JS | `6540e6fe567cc8e699cfb89e39959483e9c2998348c75a45daaa2730c9b0fe69` |
+| Built CSS | `b5927a1bc9d1c5571d977fc6541ad768ca1d5aef589e6294e439abc9a736f8f1` |
+
 ## Journal, keepsakes and playback · 2026-12-31
 
 The working tree is based on e1d8e448f34a658628335edc38215da70770533f. Verification used Node 24.15.0, pnpm 11.2.2, Vitest 3.2.4 and Playwright 1.61.1 in Ubuntu. SHA-256 of pnpm-lock.yaml was `6d8a3970fb451d92b39b3c7150257ee5afdfa1b1151c7cba293542da96c66c95`. Built JavaScript SHA-256 was `58593866345d5b051a3c69ac6c31f98818e11b8946b227faf6a5b8995ed18c31` and CSS was `2a7cb7a18a5b42774236b0344983680f98cc1c7b46e059b4bed76ee6695f49e1`. Browser workflows target the corresponding Vite dev server with isolated contexts.
